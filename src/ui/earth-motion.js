@@ -43,7 +43,7 @@ const controls=(...args)=>el('div',{class:'atlas-library__nav earth-motion__butt
 
 export function renderDrift(parent,{level,open}){
   const viz=el('div');
-  const big=level==='teen';
+  const big=(level==='teen'||level==='science');
   const tags=big?PIECES.map(([id,name])=>`<text data-label="${id}" fill="#f3faff" stroke="#102236" stroke-width="3" paint-order="stroke" font-size="15" text-anchor="middle">${name}</text>`).join(''):'';
   const shapes=PIECES.map(([id,name,color,path])=>`<g data-land="${id}" aria-label="${name}"><path d="${path}" fill="${color}" stroke="#152a3c" stroke-width="2"/><path d="${path}" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1" transform="scale(.85)"/></g>`).join('');
   const latitudes=[81,154,230,306,379].map(y=>`<path d="M23 ${y}H837" stroke="#8bcbec" opacity="${y===230?.27:.14}" stroke-dasharray="5 7"/>`).join('');

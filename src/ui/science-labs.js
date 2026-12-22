@@ -21,7 +21,7 @@ function modelCard(model,level) {
     el('p',{},el('strong',{},'What it explains. '),model.fits),
     el('p',{},el('strong',{},'What is unresolved. '),model.challenge),
     el('p',{},el('strong',{},'How to test it. '),model.test),refLinks(model.sources));
-  body.append(level==='teen'?notes:el('details',{class:'grownups'},el('summary',{},'Scientific explanation and sources'),notes));
+  body.append((level==='teen'||level==='science')?notes:el('details',{class:'grownups'},el('summary',{},'Scientific explanation and sources'),notes));
   return body;
 }
 
@@ -29,7 +29,7 @@ function evidencePage(item,level) {
   const details=el('div',{class:'lab-results'},el('p',{},el('strong',{},'Measurement. '),item.detail),
     el('p',{},el('strong',{},'What it can tell us. '),item.inference),refLinks(item.sources));
   return el('section',{class:'lab-evidence'},heading(item.title),el('p',{},item.plain),
-    level==='teen'?details:el('details',{class:'grownups'},el('summary',{},'Read the measurement and inference'),details));
+    (level==='teen'||level==='science')?details:el('details',{class:'grownups'},el('summary',{},'Read the measurement and inference'),details));
 }
 
 export function renderScience(parent,{id,level,open,showDetail,showMoonTour}) {
@@ -46,10 +46,10 @@ export function renderScience(parent,{id,level,open,showDetail,showMoonTour}) {
         heading('Where the inference can fail'),el('p',{},other.caveat),refLinks(other.sources)));
     return;
   }
-  const years=level==='teen';
+  const years=(level==='teen'||level==='science');
   parent.append(el('h3',{},'How did the Moon form?'),
     el('p',{class:'lab-intro'},'An impact is the leading explanation. What happened after the collision, and what kind of collision it was, are still open questions. Compare models against the clues, not just against each other.'),
-    el('div',{class:className},!years&&button('Show full scientific detail (13+)',showDetail),button('Play the illustrated 3D Moon tour',showMoonTour)));
+    el('div',{class:className},!years&&button('Open Science reading mode',showDetail),button('Play the illustrated 3D Moon tour',showMoonTour)));
   const switcher=el('div',{class:'lab-switcher','aria-label':'Compare two Moon formation models'});
   const selectA=el('select',{'aria-label':'First Moon formation model'},MOON_MODELS.map(({id,title})=>el('option',{value:id},title)));
   const selectB=el('select',{'aria-label':'Second Moon formation model'},MOON_MODELS.map(({id,title})=>el('option',{value:id},title)));

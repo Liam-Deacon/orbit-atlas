@@ -30,9 +30,13 @@ test('nothing is loaded from another site', async () => {
   }
 });
 
-test('nothing is stored or sent', async () => {
+test('nothing is stored or sent; only fixed same-site terrain assets may be fetched', async () => {
   for (const file of await sourceFiles()) {
-    assert.doesNotMatch(await read(file), /document\.cookie|localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest|\bfetch\(/, file);
+    const text = await read(file);
+    const allowed = file === 'src/ui/terrain.js'
+      ? text.replace("fetch(import.meta.env.BASE_URL+'terrain/'+id+'.i16')", '')
+      : text;
+    assert.doesNotMatch(allowed, /document\.cookie|localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest|\bfetch\(/, file);
   }
 });
 

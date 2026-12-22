@@ -114,3 +114,32 @@ To add a place, add an entry to `src/data/solar.js` or `src/data/deep.js` and a 
 2. A few places in each region, and both stories from start to finish.
 3. A phone-sized window in both orientations, using touch.
 4. Reduced motion turned on, and `?view=2d`.
+
+## Science reading, terrain and mission journeys
+
+Choose **Science** in either reading menu or share a link with `?age=science`.
+The three age levels are unchanged, and the choice is kept in the URL, not a
+cookie or local storage. Each object and encyclopedia topic has a cool fact.
+Science adds measurement and interpretation notes and keeps sources visible.
+
+Terrain Maps currently covers the Moon and Mars. Relief is synthetic shading
+of measured elevation, not a photo. Colour and contour layers use the same
+numerical grid. These are teaching maps, not navigation products:
+
+- Moon: [NASA SVS CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), Ernie Wright /
+  NASA Goddard SVS and the LRO LOLA team. Input: 4 pixels/degree unsigned TIFF,
+  half-metres, with a 20,000 DN offset from the 1737.4 km sphere.
+- Mars: [NASA PDS MGS MOLA MEGDR](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html),
+  `MEGT90N000CB.IMG` v2.0, signed big-endian metre topography above the
+  MOLA areoid. Earth sea level is not used.
+- Both input grids include interpolation. They are averaged by 2×2 cell
+  blocks to 0.5°, then saved as little-endian signed 16-bit metres; Mars is
+  rolled to match the Moon’s central longitude. The small binary grids are
+  served only from this site. `scripts/build-terrain.py` pins the input hashes
+  and reproduces them. Projected distances and apparent relief are not to scale.
+
+Spacecraft Journeys includes Apollo 11, Voyager 2, Cassini–Huygens and New
+Horizons. It is an animated chart of sourced milestones. It is not an
+ephemeris or live flight tracker. The player starts paused, supports scrubbing
+and step navigation, and replaces interpolated motion with fixed chapters if
+the browser requests reduced motion.

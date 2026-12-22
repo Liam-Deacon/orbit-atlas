@@ -171,7 +171,7 @@ export const solarEntries = [
   {
     id: 'uranus', name: 'Uranus', region: 'solar', group: 'planet', kind: 'Ice giant', shape: 'sphere',
     swatch: ['#e6ffff', '#8ed5dc', '#397f8c'],
-    little: { text: 'Uranus is a pale blue-green planet that is tipped over on its side. It rolls around the Sun like a ball.', wow: 'Winter at its poles lasts about 21 years!' },
+    little: { text: 'Uranus is a pale blue-green planet that is tipped over on its side. It rolls around the Sun like a ball.', wow: 'At each pole, the Sun stays up for roughly 42 Earth years, then disappears for roughly 42!' },
     junior: 'Something, perhaps a huge crash long ago, may have knocked Uranus sideways. Methane in its air absorbs red light, leaving the blue-green color we see. It also has faint, dark rings.',
     teen: 'With an axial tilt near 98°, each pole gets decades of sunlight and then decades of darkness. The magnetic field is tilted almost 60° from the spin axis and offset from the center. Only one spacecraft has visited, so even basic questions about the interior and weak internal heat remain open.',
     history: 'William Herschel found Uranus with a telescope in 1781, the first planet discovered that way. Voyager 2 flew past in January 1986 and is still its only visitor.',

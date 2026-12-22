@@ -1,4 +1,9 @@
-import { CATALOG } from '../data/catalog.js';
+import { CATALOG, LEVELS, readingTier } from '../data/catalog.js';
+import { objectScience } from '../data/science-reading.js';
+import { TERRAIN } from '../data/terrain.js';
+import { renderTerrain } from './terrain.js';
+import { renderJourneys } from './journeys.js';
+import './observing.css';
 import { EARTH_STAGES, LIFE } from '../data/encyclopedia/earth.js';
 import { getCreature, livedText } from '../data/encyclopedia/creatures.js';
 import { SOURCES } from '../data/encyclopedia/sources.js';
@@ -22,7 +27,7 @@ import { el } from './dom.js';
 
 const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES);
 const links = (urls) => el('ul', {}, urls.map(({title,url}) => el('li', {}, el('a', {href:url,target:'_blank',rel:'noopener noreferrer'}, title))));
-const tabs = [['planets','Planets'],['earth-history','Earth History'],['stars','Stars'],['galaxies','Galaxies'],['more','More Space'],['science','Science Lab'],['images','Image Gallery']];
+const tabs = [['planets','Planets'],['earth-history','Earth History'],['stars','Stars'],['galaxies','Galaxies'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
 const articles = Object.fromEntries(CATALOG.map(e=>[e.id,e]));
 for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',NEBULAE],['blackhole',BLACK_HOLES],['idea',IDEAS]]) {
   for (const extra of collection) {
@@ -66,11 +71,13 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     if(!tabs.some(([t])=>t===category))category='planets';
     const nav=el('nav',{class:'atlas-library__nav','aria-label':'Encyclopedia sections'},tabs.map(([key,title])=>button(title,()=>open(key),{'aria-current':category===key?'page':null})));
     const age=el('select',{'aria-label':'Encyclopedia reading age',onchange:(event)=>{
-      setLevel(event.target.value); render(category,id); body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();
-    }},[['little','5–7'],['junior','8–12'],['teen','13+']].map(([value,label])=>el('option',{value, selected:getLevel()===value},label)));
+      const scroll=body.scrollTop; setLevel(event.target.value); render(category,id); body.scrollTop=scroll; body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();
+    }},LEVELS.map(({id:value,ages,name})=>el('option',{value, selected:getLevel()===value},ages??name)));
     const content=el('section');
-    body.replaceChildren(nav,el('label',{class:'atlas-library__age'},'Reading age ',age),content);
+    body.replaceChildren(nav,el('label',{class:'atlas-library__age'},'Reading mode ',age),content);
     body.scrollTop=0;
+    if(category==='terrain'){renderTerrain(content,{id,open});return;}
+    if(category==='journeys'){renderJourneys(content,{id,level:getLevel(),open});return;}
     if(category==='earth-history'){
       if(id==='drift'){renderDrift(content,{level:getLevel(),open});return;}
       if(id==='weather'){renderWeather(content,{level:getLevel(),open});return;}
@@ -78,7 +85,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     }
     if(category==='science'){
       renderScience(content,{id,level:getLevel(),open,
-        showDetail:()=>{setLevel('teen');render(category,id);body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();},
+        showDetail:()=>{setLevel('science');render(category,id);body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();},
         showMoonTour:()=>{dismiss();visitStory('moon-origin');}});
       return;
     }
@@ -164,7 +171,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     parent.append(el('p',{class:'atlas-strapline'},'EARTH HISTORY · '+(i+1)+' / '+EARTH_STAGES.length),
       el('h3',{},e.name),el('p',{},e.when),mainPicture,
       el('label',{},'Jump to a time: ',select),controls,
-      el('p',{},e[level]),el('h4',{},'Why did Earth change?'),el('p',{},level==='little'?e.why.little:e.why.more),
+      el('p',{},e[readingTier(level)]),el('h4',{},'Why did Earth change?'),el('p',{},level==='little'?e.why.little:e.why.more),
       el('h4',{},LIFE[e.life.level].name),el('p',{},e.life.text));
     for(const id of e.animals) {
       const c=getCreature(id);
@@ -184,11 +191,16 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
   }
   function renderArticle(parent,e,category){
     const level=getLevel();
-    const text = level==='little'?(typeof e.little==='string'?e.little:e.little?.text):e[level];
+    const text = level==='little'?(typeof e.little==='string'?e.little:e.little?.text):e[readingTier(level)];
+    const {fact,evidence}=objectScience(e);
     parent.append(button('Back to '+tabs.find(([key])=>key===category)[1],()=>open(category)),
       el('p',{class:'atlas-strapline'},e.kind||'Sky encyclopedia'),
       el('h3',{},e.name),e.line&&el('p',{},e.line),text&&text!==e.line&&el('p',{},text),
       !e.artOnly&&button('Visit in the sky',()=>{dismiss();visit(e.id);}));
+    if(fact)parent.append(el('aside',{class:'object-fact'},el('strong',{},'Cool fact. '),fact));
+    if(level==='science'&&evidence)parent.append(el('aside',{class:'science-note'},el('h4',{},'Evidence and interpretation'),el('p',{},evidence)));
+    if(TERRAIN[e.id])parent.append(button('Explore elevation maps',()=>open('terrain',e.id)));
+
     const planet = PLANETS.find(p=>p.id===e.id);
     if(planet) {
       parent.append(el('h4',{},'How this world changed'),el('p',{},planet.line));
@@ -215,7 +227,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
         el('h4',{},'Still to find out'), el('ul',{},planet.open.map(q=>el('li',{},q)))));
     }
     if(e.id==='earth')parent.append(button('Take the illustrated Earth History tour',()=>open('earth-history')));
-    const clue=PLANET_DETECTIVES[e.id];if(clue) parent.append(el('h4',{},clue.clue),el('p',{},clue[level]),links([{title:'Source for this clue',url:clue.source}]));
+    const clue=PLANET_DETECTIVES[e.id];if(clue) parent.append(el('h4',{},clue.clue),el('p',{},clue[readingTier(level)]),links([{title:'Source for this clue',url:clue.source}]));
     const lab={moon:'moon-formation',earth:'planet-interiors',jupiter:'planet-interiors',saturn:'planet-interiors',sun:'stellar-physics'}[e.id]
       || ({star:'stellar-physics',galaxy:'galaxy-redshift',exoplanet:'exoplanet-evidence'})[e.group];
     if(lab)parent.append(button(e.id==='moon'?'Compare Moon formation theories':'Open the Science Lab',()=>open('science',lab)));

@@ -1,7 +1,7 @@
 // App controller: one state object, one route, one view (3D or 2D).
 
 import {
-  DEFAULT_LEVEL, DOCK, LEVELS, REGIONS, childrenOf, contentFor, getEntry, getLevel, groupsIn, neighborOf, parseRoute, routeToHash,
+  DOCK, LEVELS, REGIONS, childrenOf, contentFor, getEntry, getLevel, groupsIn, neighborOf, parseRoute, routeToHash, readingTier, resolveLevel,
 } from './data/catalog.js';
 import { EVIDENCE, STORIES, getStory } from './data/stories.js';
 import { getBody } from './data/bodies.js';
@@ -13,6 +13,7 @@ import { missionFigure } from './ui/mission-photos.js';
 import { installEncyclopedia } from './ui/encyclopedia-compact.js';
 import { STORY_SCENES } from './art/story-scenes.js';
 import { kit } from './art/kit.js';
+import { TERRAIN } from './data/terrain.js';
 
 const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const sheetQuery = window.matchMedia('(max-width: 820px) and (orientation: portrait)');
@@ -23,8 +24,9 @@ const ui = Object.fromEntries([
   'places-dialog', 'about-dialog',
 ].map((id) => [id, document.getElementById(id)]));
 
+const levelFromLocation = () => resolveLevel(new URLSearchParams(location.search).get('age'));
 const state = {
-  level: getLevel(new URLSearchParams(window.location.search).get('age') ?? DEFAULT_LEVEL).id,
+  level: levelFromLocation(),
   route: parseRoute(window.location.hash),
   region: 'solar',
   panelOpen: false,
@@ -232,9 +234,11 @@ function placePanel(entry) {
     el('div', { class: 'panel__body' },
       entry.hypothetical && el('p', { class: 'idea' }, el('b', {}, 'Just an idea.'), ' Not proven, and not a real place to visit.'),
       el('p', { class: 'reading' }, content.text),
-      content.wow && el('p', { class: 'wow' }, content.wow),
+      content.wow && el('p', { class: 'wow' }, el('strong', {}, 'Cool fact. '), content.wow),
+      content.evidence && el('aside', { class: 'science-note' }, el('h3', {}, 'Evidence and interpretation'), el('p', {}, content.evidence)),
       el('div', { class: 'panel__actions' },
         listenButton(),
+        TERRAIN[entry.id] && el('button', { type: 'button', class: 'button', dataset: { key: 'terrain' }, onclick: () => encyclopedia.open('terrain',entry.id) }, 'Explore elevation maps'),
         entry.id === 'moon' && el('button', { type: 'button', class: 'button', onclick: () => encyclopedia.open('science','moon-formation') }, 'Compare Moon formation theories'),
         story && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'story' }, onclick: () => navigate({ mode: 'story', id: story.id, step: 0 }) }, icon('book'), el('span', {}, story.name)),
         entry.id === 'earth' && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'ride' }, onclick: () => navigate({ mode: 'ride' }) }, icon('orbit'), el('span', {}, 'Ride Earth'))),
@@ -265,7 +269,7 @@ function storyPanel(story, index) {
     panelHead({ kicker: `${story.name}, ${index + 1} of ${story.steps.length}`, title: step.title, item: { swatch: step.swatch, shape: story.shape } }),
     el('div', { class: 'panel__body' },
       el('p', { class: 'when' }, step.when),
-      el('p', { class: 'reading' }, step[state.level]),
+      el('p', { class: 'reading' }, step[readingTier(state.level)]),
       storyPicture(story, index),
       el('p', { class: `evidence evidence--${step.evidence.level}` }, el('b', {}, EVIDENCE[step.evidence.level]), state.level !== 'little' && el('span', {}, step.evidence.text)),
       el('div', { class: 'panel__actions' }, listenButton(),
@@ -314,7 +318,7 @@ function toggleListen() {
     narrator.speak([entry.name, content.text, content.wow].filter(Boolean).join('. '));
   } else if (route.mode === 'story') {
     const step = getStory(route.id).steps[route.step];
-    narrator.speak(`${step.title}. ${step[state.level]}`);
+    narrator.speak(`${step.title}. ${step[readingTier(state.level)]}`);
   }
 }
 
@@ -579,7 +583,7 @@ async function loadView() {
 /** Full level names where there is room, just the ages on a phone. */
 function labelLevels() {
   LEVELS.forEach((level, i) => {
-    ui.level.options[i].textContent = sheetQuery.matches ? `Ages ${level.ages}` : `${level.name}, ${level.ages}`;
+    ui.level.options[i].textContent = !level.ages ? level.name : sheetQuery.matches ? `Ages ${level.ages}` : `${level.name}, ${level.ages}`;
   });
 }
 
@@ -587,6 +591,7 @@ function start() {
   ui.level.append(...LEVELS.map((level) => el('option', { value: level.id })));
   ui.level.value = state.level;
   labelLevels();
+  document.body.dataset.level = state.level;
   document.body.dataset.calm = String(state.calm);
 
   for (const [id, name] of [['about-button', 'info'], ['zoom-in', 'plus'], ['zoom-out', 'minus'], ['reset', 'reset']]) ui[id].append(icon(name));
@@ -613,15 +618,24 @@ function start() {
     narrator.stop();
     state.level = getLevel(ui.level.value).id;
     document.body.dataset.level = state.level;
+    const url = new URL(location.href);
+    url.searchParams.set('age', state.level);
+    history.replaceState(history.state, '', url);
+    const scroll = ui.panel.scrollTop;
     render();
-    ui.live.textContent = `${getLevel(state.level).name}, ages ${getLevel(state.level).ages}`;
+    ui.panel.scrollTop = scroll;
+    ui.live.textContent = getLevel(state.level).name + ' reading mode';
   });
   for (const id of ['places-dialog', 'about-dialog']) {
     // A click on the dialog element itself is a click on the backdrop.
     ui[id].addEventListener('click', (event) => { if (event.target === ui[id]) ui[id].close(); });
   }
   document.addEventListener('keydown', onKey);
-  window.addEventListener('popstate', () => navigate(parseRoute(window.location.hash), { push: false }));
+  window.addEventListener('popstate', () => {
+    state.level = levelFromLocation();
+    document.body.dataset.level = ui.level.value = state.level;
+    navigate(parseRoute(window.location.hash), { push: false });
+  });
   calmQuery.addEventListener('change', (event) => setCalm(event.matches));
   sheetQuery.addEventListener('change', () => {
     labelLevels();

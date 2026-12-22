@@ -39,14 +39,15 @@ test('groups cover each region exactly once', () => {
   }
 });
 
-test('the three reading levels are different in text and depth', () => {
+test('age tiers and Science mode remain distinct', () => {
   assert.equal(DEFAULT_LEVEL, 'little');
-  assert.deepEqual(LEVELS.map((level) => level.ages), ['5–7', '8–12', '13+']);
+  assert.deepEqual(LEVELS.map((level) => level.ages), ['5–7', '8–12', '13+', null]);
   for (const entry of CATALOG) {
-    const [little, junior, teen] = LEVELS.map((level) => contentFor(entry, level.id));
+    const [little, junior, teen, science] = LEVELS.map((level) => contentFor(entry, level.id));
     assert.equal(new Set([little.text, junior.text, teen.text]).size, 3, entry.id);
     assert.ok(little.text.length < teen.text.length, entry.id);
     assert.equal(little.facts.length, 2);
+    assert.ok(science.evidence && science.wow, entry.id);
     assert.ok(junior.facts.length > little.facts.length && teen.facts.length > junior.facts.length, entry.id);
     assert.ok(little.text.split(/[.!?]\s/).every((sentence) => sentence.split(/\s+/).length <= 20), `${entry.id} has a long sentence for ages 5–7`);
   }

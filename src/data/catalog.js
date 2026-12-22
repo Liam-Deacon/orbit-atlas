@@ -5,6 +5,7 @@ import { deepEntries } from './deep.js';
 import { observatoryEntries } from './observatory.js';
 import { EVIDENCE, STORIES, getStory } from './stories.js';
 import { clamp } from '../lib/orbits.js';
+import { objectScience } from './science-reading.js';
 
 const extensionFor = (id) => observatoryEntries.find((entry) => entry.id === id);
 const deepTour = deepEntries.flatMap((entry) => {
@@ -25,8 +26,15 @@ export const LEVELS = Object.freeze([
   { id: 'little', ages: '5–7', name: 'Little Explorer', facts: 2 },
   { id: 'junior', ages: '8–12', name: 'Star Scout', facts: 4 },
   { id: 'teen', ages: '13+', name: 'Navigator', facts: Infinity },
+  { id: 'science', ages: null, name: 'Science', facts: Infinity },
 ]);
 export const DEFAULT_LEVEL = 'little';
+// Most earlier exhibits have a 13+ baseline. Science adds evidence rather than hiding it.
+export const readingTier = id => id === 'science' ? 'teen' : id;
+export function resolveLevel(value) {
+  return getLevel(value).id;
+}
+
 
 export const GROUPS = Object.freeze({
   solar: [
@@ -89,10 +97,12 @@ export function neighborOf(id, step) {
 export function contentFor(entry, levelId) {
   const level = getLevel(levelId);
   const little = level.id === 'little';
+  const profile = objectScience(entry);
   return {
     level: level.id,
-    text: little ? entry.little.text : entry[level.id],
-    wow: little ? entry.little.wow : null,
+    text: little ? entry.little.text : entry[readingTier(level.id)],
+    wow: little ? entry.little.wow : profile.fact,
+    evidence: level.id === 'science' ? profile.evidence : null,
     facts: entry.facts.slice(0, level.facts).map(([label, value]) => ({ label, value })),
     history: entry.history,
   };

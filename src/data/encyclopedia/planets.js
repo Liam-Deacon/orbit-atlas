@@ -382,7 +382,7 @@ export const PLANETS = [
       },
       {
         id: 'seasons', when: 'Ever since', title: 'Seasons that last 21 years',
-        little: 'Uranus rolls around the Sun on its side. Its winters last for 21 years!',
+        little: 'Uranus rolls around the Sun on its side. At either pole, it can stay dark for decades!',
         more: 'Each pole gets about 42 years of sunlight, then about 42 years of darkness. Around midsummer a bright cap of haze grows over the sunny pole. Hubble has now watched these slow changes for more than 20 years.',
         evidence: strong('This follows directly from the tilt and the 84-year trip around the Sun.'),
         globe: { base: ['#e6ffff', '#8ed5dc', '#397f8c'], features: [['bands', ['#aee3e8', '#92d3dc'], { wave: 1 }], ['caps', '#f2ffff', { north: 13, south: 0 }]], tip: 82, seed: 85 },
