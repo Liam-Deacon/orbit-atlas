@@ -29,7 +29,7 @@ Asset paths are relative (`base: './'`), so the site works at a project address 
 
 - **Orbit Encyclopedia:** use the heading button or open Earth History, Stars and Galaxies from the home screen. Eight planet profiles include 36 illustrated eras, interiors, space missions and clues about how we know.
 - **Earth History:** 14 illustrated chapters and 17 scenes from a young molten planet to today. Each shows the landscape, explains what changed and distinguishes ancient-life reconstructions from photographs.
-- **Beyond the Solar System:** searchable reading pages include nearby and distant galaxies, stars, nebulae, exoplanets and black holes. Some have interactive 3D destinations; the others are illustrated reading pages.
+- **Beyond the Solar System:** searchable reading pages include 25 stars, 17 galaxies, plus nebulae, exoplanets and black holes. The Stars and Galaxies sections also have illustrated tours. Some have interactive 3D destinations; the others are illustrated reading pages.
 
 - **Solar System:** the Sun, eight planets, eight moons, five dwarf planets, the asteroid belt, the Kuiper Belt and the Oort Cloud.
 - **Deep Space:** three galaxies, a nebula, five stars, four exoplanets and a black hole. A wormhole is included as a clearly labeled thought experiment. It is left out of the tour because it is not known to exist.

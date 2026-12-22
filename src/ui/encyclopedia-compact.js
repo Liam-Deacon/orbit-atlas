@@ -3,7 +3,10 @@ import { EARTH_STAGES, LIFE } from '../data/encyclopedia/earth.js';
 import { getCreature, livedText } from '../data/encyclopedia/creatures.js';
 import { SOURCES } from '../data/encyclopedia/sources.js';
 import { PLANETS } from '../data/encyclopedia/planets.js';
-import { drawGlobe, drawCutaway } from '../art/diagrams.js';
+import { STARS, STAR_SETS } from '../data/encyclopedia/stars.js';
+import { GALAXIES, GALAXY_SETS } from '../data/encyclopedia/galaxies.js';
+import { NEBULAE, BLACK_HOLES, IDEAS } from '../data/encyclopedia/wonders.js';
+import { drawGlobe, drawCutaway, drawStarSize } from '../art/diagrams.js';
 import { PLANET_DETECTIVES } from '../data/planet-detectives.js';
 import { EARTH_SCENES } from '../art/earth-scenes.js';
 import { GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES } from '../art/sky-scenes.js';
@@ -15,26 +18,16 @@ import { missionFigure } from './mission-photos.js';
 import { el } from './dom.js';
 
 const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES);
-const labelFor = (id) => id.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const links = (urls) => el('ul', {}, urls.map(({title,url}) => el('li', {}, el('a', {href:url,target:'_blank',rel:'noopener noreferrer'}, title))));
 const tabs = [['planets','Planets'],['earth-history','Earth History'],['stars','Stars'],['galaxies','Galaxies'],['more','More Space']];
-const extra = {
- 'large-magellanic-cloud':['Large Magellanic Cloud','An irregular satellite galaxy of the Milky Way. Its Tarantula Nebula is an especially active star-forming region, where new massive stars light surrounding gas.'],
- 'small-magellanic-cloud':['Small Magellanic Cloud','A smaller nearby galaxy, distorted by its interactions. Its changing stars helped Henrietta Leavitt discover a relation that astronomers now use to estimate distances.'],
- triangulum:['Triangulum Galaxy','Also called M33, it is a smaller spiral in our Local Group. Its open arms contain giant glowing clouds of hydrogen where many new stars form.'],
- sombrero:['Sombrero Galaxy','The dark lane you see is dust crossing a bright background of stars. Our viewing angle makes the galaxy’s disc look like the brim of a hat.'],
- m87:['Messier 87','A giant elliptical galaxy in the Virgo Cluster. A jet emerges from near its central black hole. In 2019 the Event Horizon Telescope published its first black-hole image using observations of M87.'],
- antennae:['Antennae Galaxies','Two interacting galaxies whose gravity has pulled out long tails of stars and gas. When clouds of gas meet and compress, new stars can form rapidly.'],
- cartwheel:['Cartwheel Galaxy','A smaller galaxy likely passed through this system, producing an expanding ring of compressed gas. Young stars make much of the ring glow.'],
- 'stephans-quintet':['Stephan’s Quintet','A group in Pegasus. Four member galaxies are close enough to interact while a bright fifth lies nearer to us. They show why a group that looks close on the sky may include unrelated foreground objects.'],
- 'bodes-galaxy':['Bode’s Galaxy','Messier 81 is a spiral with a bright core and arms. It has interacted with neighbouring galaxies, including Messier 82.'],
- 'cigar-galaxy':['Cigar Galaxy','Messier 82 is a starburst galaxy. Many young stars and exploding stars help drive hot material away from the galaxy’s middle.'],
- 'centaurus-a':['Centaurus A','A bright galaxy crossed by a thick dust lane. Its unusual appearance and bursts of star formation show clues that different galaxies merged.'],
- 'jades-gs-z14-0':['JADES-GS-z14-0','Webb observed this galaxy as it appeared only a few hundred million years after the Big Bang. The light reaching us today spent most of cosmic history travelling. This is a reconstruction, not a portrait of resolved individual stars.'],
-};
-const fake = (id, category) => ({id,name:extra[id]?.[0]??labelFor(id),group:category,text:extra[id]?.[1]??null,artOnly:true});
 const articles = Object.fromEntries(CATALOG.map(e=>[e.id,e]));
-for(const id of Object.keys(GALAXY_SCENES)) if(!articles[id] && extra[id]) articles[id]=fake(id,'galaxy');
+for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',NEBULAE],['blackhole',BLACK_HOLES],['idea',IDEAS]]) {
+  for (const extra of collection) {
+    const entry = articles[extra.id];
+    articles[extra.id] = {...entry, ...extra, group, artOnly: !entry, introHistory: entry?.history};
+  }
+}
+const value = (number) => number.toLocaleString('en-GB',{maximumSignificantDigits:5});
 
 function sceneFigure(table,id,description, caption=description) {
   if(!table[id])return null;
@@ -81,12 +74,26 @@ export function installEncyclopedia({ getLevel, setLevel, visit }) {
     if(id && articles[id]){renderArticle(content,articles[id],category);return;}
     const name=tabs.find(([key])=>key===category)[1];
     const search=el('input',{type:'search','aria-label':'Search '+name,placeholder:'Find a topic…'});
-    const results=el('div',{class:'atlas-library__cards','aria-live':'polite'});
+    const results=el('div',{'aria-live':'polite'});
     content.append(el('h3',{},name),tour&&button(tour.title+' · Illustrated tour',()=>open(category,tour.pages[0][0])),search,results);
     const items=Object.values(articles).filter(e=>category==='planets'?e.group==='planet':category==='stars'?['star','nebula'].includes(e.group):category==='galaxies'?e.group==='galaxy':!['planet','star','nebula','galaxy'].includes(e.group));
     const draw=()=>{
-      const shown=items.filter(e=>e.name.toLowerCase().includes(search.value.trim().toLowerCase()));
-      results.replaceChildren(...(shown.length?shown.map(e=>button(e.name,()=>open(category,e.id))):[el('p',{},'No matching topics.')]));
+      const words=search.value.trim().toLocaleLowerCase().split(/\s+/);
+      const query=words.map(word=>word.replace(/[^a-z0-9]/g,'')).filter(Boolean);
+      const shown=items.filter(e=>{
+        const combined=[e.name,e.id,e.kind,e.line,e.sky].join(' ').toLocaleLowerCase();
+        const joined=combined.replace(/[^a-z0-9]/g,'');
+        return query.every(word=>joined.includes(word));
+      });
+      if(!shown.length){results.replaceChildren(el('p',{},'No matching topics.'));return;}
+      const cards=(list)=>el('div',{class:'atlas-library__cards'},list.map(e=>button(e.name,()=>open(category,e.id))));
+      const sections=category==='stars'?STAR_SETS:category==='galaxies'?GALAXY_SETS:[];
+      const grouped=sections.map(set=>{
+        const list=shown.filter(e=>e.set===set.id);
+        return list.length?el('section',{},el('h4',{},set.name),el('p',{},set.text),cards(list)):null;
+      });
+      const loose=shown.filter(e=>!sections.some(set=>set.id===e.set));
+      results.replaceChildren(...grouped.filter(Boolean),...(loose.length?[cards(loose)]:[]));
     };
     search.addEventListener('input',draw);draw();
   }
@@ -130,8 +137,10 @@ export function installEncyclopedia({ getLevel, setLevel, visit }) {
   }
   function renderArticle(parent,e,category){
     const level=getLevel();
+    const text = level==='little'?(typeof e.little==='string'?e.little:e.little?.text):e[level];
     parent.append(button('Back to '+tabs.find(([key])=>key===category)[1],()=>open(category)),
-      el('h3',{},e.name),el('p',{},e.artOnly?e.text:level==='little'?e.little.text:e[level]),
+      el('p',{class:'atlas-strapline'},e.kind||'Sky encyclopedia'),
+      el('h3',{},e.name),e.line&&el('p',{},e.line),text&&text!==e.line&&el('p',{},text),
       !e.artOnly&&button('Visit in the sky',()=>{dismiss();visit(e.id);}));
     const planet = PLANETS.find(p=>p.id===e.id);
     if(planet) {
@@ -160,10 +169,20 @@ export function installEncyclopedia({ getLevel, setLevel, visit }) {
     }
     if(e.id==='earth')parent.append(button('Take the illustrated Earth History tour',()=>open('earth-history')));
     const clue=PLANET_DETECTIVES[e.id];if(clue) parent.append(el('h4',{},clue.clue),el('p',{},clue[level]),links([{title:'Source for this clue',url:clue.source}]));
-    const photo=missionFigure(e.id);if(photo)parent.append(photo);
-    else if(cosmos[e.id])parent.append(sceneFigure(cosmos,e.id,'A drawing of '+e.name+' based on astronomical observations.'));
-    if(e.facts)parent.append(el('h4',{},'Fast facts'),el('dl',{class:'facts'},e.facts.map(([k,v])=>el('div',{},el('dt',{},k),el('dd',{},v)))));
-    if(e.history)parent.append(el('h4',{},'Discovery and exploration'),el('p',{},e.history));
+    const photo=missionFigure(e.id==='carina-nebula'?'cosmic-cliffs':e.id);
+    if(photo) parent.append(photo);
+    else if(cosmos[e.id]) parent.append(sceneFigure(cosmos,e.id,e.alt||'A drawing of '+e.name+' based on astronomical observations.'));
+    else if(e.group==='star'&&e.radius&&e.temp) parent.append(sceneFigure({star:k=>drawStarSize(k,e)},'star','Illustrative size and colour comparison with the Sun.'));
+    const stats=[...(e.facts??[])];
+    for (const [label,key,unit] of [['Distance','distance','light-years'],['Width','width','light-years'],['Radius','radius','Sun radii'],['Surface temperature','temp','K'],['Brightness','light','Suns']]) {
+      if(typeof e[key]==='number'&&!stats.some(pair=>pair[0]===label))stats.push([label,value(e[key])+' '+unit]);
+    }
+    if(e.sky)stats.push(['Where to look',e.sky]);
+    if(stats.length)parent.append(el('h4',{},'Fast facts'),el('dl',{class:'facts'},stats.map(([k,v])=>el('div',{},el('dt',{},k),el('dd',{},v)))));
+    if(Array.isArray(e.history))parent.append(el('h4',{},'Discovery and exploration'),
+      el('ol',{},e.history.map(([when,description])=>el('li',{},el('strong',{},when+': '),description))));
+    else if(e.history)parent.append(el('h4',{},'Discovery and exploration'),el('p',{},e.history));
+    if(e.open)parent.append(el('h4',{},'What we still don’t know'),el('p',{},e.open));
     const sources=[...((planet?.sources??e.sources)??[SOURCES.galaxies])];if(planet&&!sources.includes(SOURCES.solarSystem))sources.push(SOURCES.solarSystem);
     parent.append(el('h4',{},'Sources'),links(sources));
   }

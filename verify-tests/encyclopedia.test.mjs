@@ -6,6 +6,10 @@ import { EARTH_SCENES } from '../src/art/earth-scenes.js';
 import { STORY_SCENES } from '../src/art/story-scenes.js';
 import { EARTH_STAGES } from '../src/data/encyclopedia/earth.js';
 import { getCreature,livedDuring } from '../src/data/encyclopedia/creatures.js';
+import { STARS } from '../src/data/encyclopedia/stars.js';
+import { GALAXIES } from '../src/data/encyclopedia/galaxies.js';
+import { NEBULAE, BLACK_HOLES, IDEAS } from '../src/data/encyclopedia/wonders.js';
+import { SKY_TOURS } from '../src/data/encyclopedia/sky-tours.js';
 import { PLANETS } from '../src/data/encyclopedia/planets.js';
 
 const animals = (id) => {
@@ -61,5 +65,26 @@ test('each of the Sun and Moon tour steps has original art',()=>{
   for(const id of ['sun-today','sun-brighter','sun-red-giant','sun-nebula','sun-white-dwarf','moon-two-worlds','moon-impact','moon-debris','moon-gathering','moon-today']){
     assert.ok(STORY_SCENES[id]);
     assert.doesNotMatch(STORY_SCENES[id](kit(id)), /NaN|undefined/);
+  }
+});
+
+test('all 25 star and 17 galaxy entries and the deep-space exhibits have unique IDs and sources',()=>{
+  assert.equal(STARS.length,25);
+  assert.equal(GALAXIES.length,17);
+  const all=[...STARS,...GALAXIES,...NEBULAE,...BLACK_HOLES,...IDEAS];
+  assert.equal(new Set(all.map(e=>e.id)).size,all.length);
+  for(const e of all){
+    assert.ok(e.name&&e.sources.length,e.id);
+    for(const source of e.sources) assert.equal(new URL(source.url).protocol,'https:',e.id);
+  }
+});
+
+test('both deep-space tours have six illustrated chapters',()=>{
+  for(const tour of Object.values(SKY_TOURS)){
+    assert.equal(tour.pages.length,6);
+    for(const [id,title,little,more] of tour.pages){
+      assert.ok(title&&little&&more&&STORY_SCENES[id],id);
+      assert.doesNotMatch(STORY_SCENES[id](kit(id)), /NaN|undefined/);
+    }
   }
 });
