@@ -1,0 +1,13 @@
+.earth-clock {
+  margin: 1rem 0;
+  border: 1px solid #344564;
+  border-radius: .8rem;
+  padding: .8rem .9rem;
+  background: #101d31;
+  color: #e8f1ff;
+}
+.earth-clock__title,.earth-clock__ends { display: flex; flex-wrap: wrap; gap: .3rem 1rem; justify-content: space-between; }
+.earth-clock__title span,.earth-clock__ends { font-size: .82rem; color: #bcd0ec; }
+.earth-clock__bar { position: relative; height: .6rem; margin: .8rem 0 .35rem; border-radius: 1rem; background: linear-gradient(90deg,#c2704b,#698bd9 30%,#558491 80%,#a7d39d); }
+.earth-clock__bar i { position: absolute; top: -.23rem; height: 1.06rem; width: .2rem; transform: translateX(-50%); border-radius: 1rem; background: #fff9df; box-shadow: 0 0 .35rem #0a121d; }
+.earth-clock p { font-size: .87rem; line-height: 1.5; margin: .55rem 0 0; }

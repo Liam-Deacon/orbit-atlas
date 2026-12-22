@@ -300,7 +300,7 @@ export class SpaceEngine {
     const shot = SHOTS[route.view];
     if (shot) return { body: this.stage.bodies.get('earth'), framed: true, ...(aspect < 1 ? shot.tall : shot.wide) };
     const body = route.view === 'overview' ? this.stage.overview : this.stage.bodies.get(route.id) ?? this.stage.overview;
-    const fit = aspect < 1 ? clamp(0.62 / aspect, 1, 1.5) : 1;
+    const fit = aspect < 1 ? clamp(0.62 / aspect, 1, 1.5) * (body.portraitFit ?? 1) : 1;
     return { body, azimuth: body.azimuth, elevation: body.elevation, distance: Math.min(body.focusDistance * fit, this.stage.maxDistance), shift: 0 };
   }
 

@@ -52,6 +52,23 @@ export function createDeepStage(ctx) {
   add('andromeda', andromeda.position, 30, 80, { elevation: 10 });
   updates.push(({ time }) => { andromeda.userData.disk.rotation.y = time * 0.01; });
 
+  const whirlpool = createGalaxy(ctx, {
+    seed: 51, count: 15000, radius: 23, arms: 2, twist: 3.6, bar: 0, core: '#ffdcaa',
+    arm: ['#91b7f9', '#c9d0f1', '#8489d9'], knots: '#ff9eaf', spread: 0.8,
+  });
+  whirlpool.position.set(-43, -28, 6);
+  whirlpool.rotation.set(0.12, -0.55, -0.1);
+  const companion = createGalaxy(ctx, {
+    seed: 5195, count: 3300, radius: 6, arms: 1, twist: 1, bar: 0, core: '#ffe0b8',
+    arm: ['#d7bf9d', '#e2cfa4', '#c3abba'], knots: '#ffc794', spread: 1.3,
+  });
+  companion.position.set(21, 3, -9);
+  companion.rotation.z = 0.55;
+  whirlpool.add(companion);
+  group.add(whirlpool);
+  add('whirlpool', whirlpool.position, 27, 95, { elevation: 58, portraitFit: 1.36 });
+  updates.push(({ time }) => { whirlpool.userData.disk.rotation.y = time * 0.012; });
+
   // Star nursery
   const nebula = createNebula(ctx);
   nebula.position.set(26, 36, -128);
@@ -71,6 +88,8 @@ export function createDeepStage(ctx) {
   const siriusB = star(null, { radius: 0.4, hot: '#ffffff', mid: '#e3efff', cool: '#b6d2ff', halo: '#b9d4ff', boost: 1.5 }, at(-54, 24, -74));
   note('Sirius B, a white dwarf', siriusB.anchor.position, 'sirius');
   star('betelgeuse', { radius: 10, hot: '#ffd58c', mid: '#ff6a2a', cool: '#a81d0c', halo: '#ff5a2a', scale: 1.7, boost: 1.15, contrast: 1.35, glow: 0.8 }, at(-126, -6, -42));
+  star('polaris', { radius: 6.6, hot: '#fff4dd', mid: '#ffd486', cool: '#edaa58', halo: '#ffe098', scale: 2.9, boost: 1.2 }, at(-117, 40, -150));
+  star('vega', { radius: 4.6, hot: '#ffffff', mid: '#ccdcff', cool: '#82a7e7', halo: '#b2c5ff', scale: 3.8, boost: 1.35 }, at(112, 65, 61), { elevation: 83 });
   const proxima = star('proxima-centauri', { radius: 2.4, hot: '#ffd08a', mid: '#ff6b35', cool: '#a32413', halo: '#ff6a3a', scale: 3, boost: 1.15 }, at(62, -10, 52));
   const trappist = star(null, { radius: 1.9, hot: '#ffc27a', mid: '#f4562a', cool: '#8c1a10', halo: '#ff5a30', scale: 3 }, at(112, -20, 18));
   const wasp = star(null, { radius: 4.4, hot: '#fffbe6', mid: '#ffd873', cool: '#ffa53d', halo: '#ffd07a', scale: 3.6, boost: 1.3 }, at(18, -34, 92));

@@ -2,10 +2,18 @@
 
 import { solarEntries } from './solar.js';
 import { deepEntries } from './deep.js';
+import { observatoryEntries } from './observatory.js';
 import { EVIDENCE, STORIES, getStory } from './stories.js';
 import { clamp } from '../lib/orbits.js';
 
-export const CATALOG = [...solarEntries, ...deepEntries];
+const extensionFor = (id) => observatoryEntries.find((entry) => entry.id === id);
+const deepTour = deepEntries.flatMap((entry) => {
+  if (entry.id === 'andromeda') return [entry, extensionFor('whirlpool')];
+  if (entry.id === 'proxima-centauri') return [entry, extensionFor('polaris'), extensionFor('vega')];
+  return [entry];
+});
+
+export const CATALOG = [...solarEntries, ...deepTour];
 const byId = new Map(CATALOG.map((entry) => [entry.id, entry]));
 
 export const REGIONS = Object.freeze({
@@ -41,7 +49,7 @@ export const GROUPS = Object.freeze({
 // The short list shown along the bottom of the screen.
 export const DOCK = Object.freeze({
   solar: ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'asteroid-belt', 'kuiper-belt', 'oort-cloud'],
-  deep: ['milky-way', 'andromeda', 'orion-nebula', 'sirius', 'betelgeuse', 'proxima-centauri', 'proxima-b', 'trappist-1e', 'wasp-96b', '51-pegasi-b', 'sagittarius-a'],
+  deep: deepTour.filter((entry) => !entry.hypothetical).map((entry) => entry.id),
 });
 
 export function getEntry(id) {

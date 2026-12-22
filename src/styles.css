@@ -578,3 +578,31 @@ button:disabled { opacity: 0.35; cursor: default; }
 @media (prefers-contrast: more) {
   :root { --glass: #081024; --line: rgba(190, 215, 255, 0.6); --muted: #d5e0f5; }
 }
+
+.atlas-library { width: min(850px, calc(100vw - 20px)); }
+.atlas-library__nav,.atlas-library__cards { display:flex; flex-wrap:wrap; gap:.5rem; margin:.8rem 0 1.2rem; }
+.atlas-library__nav .button[aria-current] { border-color:#9fdbff; background:#284760; }
+.atlas-library__cards .button { flex:1 0 9rem; justify-content:flex-start; }
+.atlas-library :is(h3,h4) { margin:.8rem 0 .45rem; }
+.atlas-library section p { line-height:1.6; }
+.atlas-library :is(input,select) { max-width:100%; padding:.6rem; border-radius:.5rem; color:#fff; background:#243651; }
+.atlas-library select { min-height:44px; }
+.atlas-library a { color:#a6dafe; }
+.mission-photo svg { display:block; width:100%; aspect-ratio:16/9; }
+@media(max-width:600px){ .atlas-launch { min-height:36px; } .hero__actions { flex-wrap:wrap; } }
+.atlas-library .atlas-strapline { letter-spacing:.12em; font-size:.77rem; font-weight:750; color:#ffc77b; margin:.45rem 0 .25rem; }
+.planet-chapters { display:flex; gap:.4rem; flex-wrap:wrap; margin:.75rem 0; }
+.planet-chapters .button { padding:.35rem .65rem; min-height:44px; }
+.planet-chapters .button[aria-pressed=true] { color:#fff; background:#304e65; border-color:#9fdbff; }
+@media(max-width:620px){
+ .atlas-library .dialog__head h2 {font-size:1.28rem;}
+ .atlas-library .dialog__head {padding:10px 12px 6px;}
+ .atlas-library .dialog__body {padding-inline:12px;}
+ .atlas-library nav.atlas-library__nav {flex-wrap:nowrap;overflow-x:auto;white-space:nowrap; margin:.55rem 0 .8rem; padding:.1rem .1rem .35rem;}
+ .atlas-library__nav .button {min-height:44px;padding:.3rem .7rem; flex-shrink:0;}
+ .atlas-library .mission-photo {margin:.55rem 0 .85rem;}
+ .planet-chapters {overflow-x:auto; flex-wrap:nowrap; padding-bottom:.35rem;}
+ .planet-chapters .button {flex-shrink:0;}
+}
+.atlas-library__age { display:flex; align-items:center; gap:.55rem; color:#c4d7f3; font-size:.84rem; margin:.15rem 0 .6rem; }
+.atlas-library__age select { min-height:36px; padding:.25rem .42rem; }

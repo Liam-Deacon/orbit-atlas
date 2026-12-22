@@ -1,0 +1,29 @@
+.mission-photo {
+  margin: 1.1rem 0;
+  overflow: hidden;
+  background: #0b1325;
+  color: #f1f6ff;
+  border: 1px solid #344564;
+  border-radius: .9rem;
+}
+.mission-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: clamp(14rem, 74vw, 27rem);
+  object-fit: contain;
+  background: #05070c;
+}
+.mission-photo--compact img { max-height: clamp(12rem, 65vw, 18rem); }
+.mission-photo__open { display: block; }
+.mission-photo figcaption { padding: .85rem 1rem; line-height: 1.55; font-size: .92rem; }
+.mission-photo figcaption p { margin: .35rem 0; }
+.mission-photo figcaption a { color: #a6dafe; font-size: .8rem; overflow-wrap: anywhere; }
+.mission-photo__type {
+  color: #ffc77b;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  font-size: .72rem;
+}

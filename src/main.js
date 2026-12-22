@@ -9,6 +9,10 @@ import { SPEEDS, TAU, describeSpeed, fraction, lapProgress, rideStats, EARTH_YEA
 import { $, el, icon, orb } from './ui/dom.js';
 import { createNarrator } from './ui/speech.js';
 import { FlatView } from './ui/flat-view.js';
+import { missionFigure } from './ui/mission-photos.js';
+import { installEncyclopedia } from './ui/encyclopedia-compact.js';
+import { STORY_SCENES } from './art/story-scenes.js';
+import { kit } from './art/kit.js';
 
 const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const sheetQuery = window.matchMedia('(max-width: 820px) and (orientation: portrait)');
@@ -220,6 +224,7 @@ function placePanel(entry) {
   const family = [entry.parent && getEntry(entry.parent), ...childrenOf(entry.id)].filter(Boolean);
   const story = entry.story && getStory(entry.story);
   const history = el('p', { class: 'history' }, content.history);
+  const exhibit = missionFigure(entry.id, { compact: true });
   const note = el('p', { class: 'fine' }, entry.visualNote ?? 'Drawn by code for this atlas. Not a photo, and not to scale.');
 
   return [
@@ -233,6 +238,7 @@ function placePanel(entry) {
         story && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'story' }, onclick: () => navigate({ mode: 'story', id: story.id, step: 0 }) }, icon('book'), el('span', {}, story.name)),
         entry.id === 'earth' && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'ride' }, onclick: () => navigate({ mode: 'ride' }) }, icon('orbit'), el('span', {}, 'Ride Earth'))),
       el('dl', { class: 'facts' }, content.facts.map((fact) => el('div', {}, el('dt', {}, fact.label), el('dd', {}, fact.value)))),
+      exhibit && el('details', { class: 'grownups' }, el('summary', {}, 'See a real mission image'), exhibit),
       family.length > 0 && el('div', { class: 'family' }, el('h3', {}, 'Nearby'), el('div', { class: 'chips' }, family.map((item) => placeButton(item, 'chip', () => navigate({ mode: 'place', id: item.id }))))),
       little
         ? el('details', { class: 'grownups' }, el('summary', {}, 'For grown-ups'), history, sourceList(entry.sources), note)
@@ -240,6 +246,16 @@ function placePanel(entry) {
   ];
 }
 
+function storyPicture(story, index) {
+  const names = story.id === 'moon-origin' ? ['moon-two-worlds','moon-impact','moon-debris','moon-gathering','moon-today'] :
+    ['sun-today','sun-brighter','sun-red-giant','sun-nebula','sun-white-dwarf'];
+  const id = names[index], draw = STORY_SCENES[id];
+  if (!draw) return null;
+  const pane = el('div'), k = kit(id);
+  pane.innerHTML = k.wrap(draw(k), { alt: 'Illustration: ' + story.steps[index].title });
+  return el('figure', { class: 'mission-photo' }, pane, el('figcaption', {},
+    el('span', { class: 'mission-photo__type' }, story.id === 'moon-origin' ? 'Illustration of the leading hypothesis' : 'Scientific illustration, not to scale')));
+}
 function storyPanel(story, index) {
   const step = story.steps[index];
   const go = (next) => navigate({ mode: 'story', id: story.id, step: next });
@@ -249,6 +265,7 @@ function storyPanel(story, index) {
     el('div', { class: 'panel__body' },
       el('p', { class: 'when' }, step.when),
       el('p', { class: 'reading' }, step[state.level]),
+      storyPicture(story, index),
       el('p', { class: `evidence evidence--${step.evidence.level}` }, el('b', {}, EVIDENCE[step.evidence.level]), state.level !== 'little' && el('span', {}, step.evidence.text)),
       el('div', { class: 'panel__actions' }, listenButton()),
       el('div', { class: 'steps' },
@@ -398,7 +415,7 @@ function openAbout() {
         el('li', {}, 'Planets start from a made-up lineup. This is not where they are today.'),
         el('li', {}, 'Trips around the Sun use real periods. Close-in moons, planets of other stars and all spinning are slowed down to be easier to watch.'),
         el('li', {}, 'Paths are simple ellipses. Worlds do not pull on each other here.'),
-        el('li', {}, 'All pictures are made by code for this atlas. None are NASA photos.')),
+        el('li', {}, 'The 3D scenes and reconstructions are original illustrations. The mission images are real observations or maps and have their own credits.')),
       el('h3', {}, 'Controls'),
       el('dl', { class: 'keys' },
         row('Drag, or arrow keys', 'Look around'),
@@ -410,7 +427,7 @@ function openAbout() {
       el('p', { class: 'fine' }, 'Keys work when the 3D view is selected.'),
       el('h3', {}, 'Privacy and credits'),
       el('p', {}, 'No accounts, cookies, ads or tracking. Nothing you do here is saved or sent. Read-aloud uses only voices your browser says are on this device.'),
-      el('p', {}, 'Facts are based on NASA Science pages, linked from every place. Orbit Atlas is not made or endorsed by NASA. The 3D view uses Three.js.')));
+      el('p', {}, 'Sources and image credits are linked throughout the atlas. Orbit Atlas is not made or endorsed by NASA. The 3D view uses Three.js.')));
   dialog.showModal();
 }
 
@@ -621,3 +638,13 @@ function start() {
 }
 
 start();
+
+const encyclopedia = installEncyclopedia({
+  getLevel: () => state.level,
+  setLevel: level => { ui.level.value = level; ui.level.dispatchEvent(new Event("change")); },
+  visit: id => navigate({mode:'place',id},{focusPanel:true}),
+});
+for (const element of document.querySelectorAll('[data-encyclopedia]')) {
+  element.addEventListener('click', () => encyclopedia.open(element.dataset.encyclopedia));
+}
+encyclopedia.readLocation();
