@@ -1,0 +1,154 @@
+// Pure catalog helpers: lookups, grouping, reading levels and shareable routes.
+
+import { solarEntries } from './solar.js';
+import { deepEntries } from './deep.js';
+import { EVIDENCE, STORIES, getStory } from './stories.js';
+import { clamp } from '../lib/orbits.js';
+
+export const CATALOG = [...solarEntries, ...deepEntries];
+const byId = new Map(CATALOG.map((entry) => [entry.id, entry]));
+
+export const REGIONS = Object.freeze({
+  solar: { id: 'solar', name: 'Solar System', route: 'solar-system' },
+  deep: { id: 'deep', name: 'Deep Space', route: 'deep-space' },
+});
+
+export const LEVELS = Object.freeze([
+  { id: 'little', ages: '5–7', name: 'Little Explorer', facts: 2 },
+  { id: 'junior', ages: '8–12', name: 'Star Scout', facts: 4 },
+  { id: 'teen', ages: '13+', name: 'Navigator', facts: Infinity },
+]);
+export const DEFAULT_LEVEL = 'little';
+
+export const GROUPS = Object.freeze({
+  solar: [
+    ['star', 'Our star'],
+    ['planet', 'Planets'],
+    ['moon', 'Moons'],
+    ['dwarf', 'Dwarf planets'],
+    ['region', 'Belts and clouds'],
+  ],
+  deep: [
+    ['galaxy', 'Galaxies'],
+    ['nebula', 'Star nursery'],
+    ['star', 'Stars'],
+    ['exoplanet', 'Planets around other stars'],
+    ['blackhole', 'Black hole'],
+    ['idea', 'Just an idea, not a real place'],
+  ],
+});
+
+// The short list shown along the bottom of the screen.
+export const DOCK = Object.freeze({
+  solar: ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'asteroid-belt', 'kuiper-belt', 'oort-cloud'],
+  deep: ['milky-way', 'andromeda', 'orion-nebula', 'sirius', 'betelgeuse', 'proxima-centauri', 'proxima-b', 'trappist-1e', 'wasp-96b', '51-pegasi-b', 'sagittarius-a'],
+});
+
+export function getEntry(id) {
+  return byId.get(id) ?? null;
+}
+
+export function getLevel(id) {
+  return LEVELS.find((level) => level.id === id) ?? LEVELS[0];
+}
+
+export function entriesIn(region, { includeHypothetical = true } = {}) {
+  return CATALOG.filter((entry) => entry.region === region && (includeHypothetical || !entry.hypothetical));
+}
+
+export function groupsIn(region) {
+  return (GROUPS[region] ?? []).map(([id, name]) => ({
+    id,
+    name,
+    entries: CATALOG.filter((entry) => entry.region === region && entry.group === id),
+  }));
+}
+
+export function childrenOf(id) {
+  return CATALOG.filter((entry) => entry.parent === id);
+}
+
+/** Previous or next real destination in the same region. Ideas are never in the tour. */
+export function neighborOf(id, step) {
+  const entry = getEntry(id);
+  if (!entry || entry.hypothetical) return null;
+  const tour = entriesIn(entry.region, { includeHypothetical: false });
+  const index = tour.indexOf(entry);
+  return tour[(index + step + tour.length) % tour.length];
+}
+
+/** Text and facts for one entry at one reading level. */
+export function contentFor(entry, levelId) {
+  const level = getLevel(levelId);
+  const little = level.id === 'little';
+  return {
+    level: level.id,
+    text: little ? entry.little.text : entry[level.id],
+    wow: little ? entry.little.wow : null,
+    facts: entry.facts.slice(0, level.facts).map(([label, value]) => ({ label, value })),
+    history: entry.history,
+  };
+}
+
+export function routeToHash(route) {
+  switch (route.mode) {
+    case 'ride': return '#ride-earth';
+    case 'overview': return `#${REGIONS[route.region].route}`;
+    case 'place': return `#${route.id}`;
+    case 'story': return `#story/${route.id}/${route.step + 1}`;
+    default: return '';
+  }
+}
+
+export function parseRoute(hash) {
+  const value = String(hash ?? '').replace(/^#\/?/, '').toLowerCase();
+  if (value === 'ride-earth') return { mode: 'ride' };
+  const region = Object.values(REGIONS).find((item) => item.route === value);
+  if (region) return { mode: 'overview', region: region.id };
+  if (value.startsWith('story/')) {
+    const [, id, stepText] = value.split('/');
+    const story = getStory(id);
+    if (story) {
+      const step = clamp((Number.parseInt(stepText, 10) || 1) - 1, 0, story.steps.length - 1);
+      return { mode: 'story', id, step };
+    }
+  }
+  if (byId.has(value)) return { mode: 'place', id: value };
+  return { mode: 'hero' };
+}
+
+/** Returns a list of problems. An empty list means the catalog is complete. */
+export function validateCatalog(entries = CATALOG, stories = STORIES) {
+  const problems = [];
+  const ids = new Set();
+  const official = (source) => {
+    try {
+      const url = new URL(source.url);
+      return Boolean(source.title) && url.protocol === 'https:' && url.hostname === 'science.nasa.gov';
+    } catch {
+      return false;
+    }
+  };
+  for (const entry of entries) {
+    const need = (ok, message) => { if (!ok) problems.push(`${entry.id}: ${message}`); };
+    need(!ids.has(entry.id), 'duplicate id');
+    ids.add(entry.id);
+    need(entry.name && entry.kind && entry.shape, 'missing name, kind or shape');
+    need(GROUPS[entry.region]?.some(([id]) => id === entry.group), 'unknown region or group');
+    need(entry.little?.text && entry.little?.wow, 'missing 5–7 text');
+    need(entry.junior && entry.teen && entry.history, 'missing older text or history');
+    need(entry.facts?.length >= 5 && entry.facts.every((fact) => fact.length === 2), 'needs at least 5 facts');
+    need(entry.swatch?.length === 3, 'needs 3 swatch colors');
+    need(entry.sources?.length > 0 && entry.sources.every(official), 'needs official NASA sources');
+    need(!entry.parent || entries.some((other) => other.id === entry.parent), 'unknown parent');
+    need(!entry.story || stories.some((story) => story.id === entry.story), 'unknown story');
+  }
+  for (const story of stories) {
+    if (!story.sources.every(official)) problems.push(`${story.id}: needs official NASA sources`);
+    for (const step of story.steps) {
+      if (!(step.little && step.junior && step.teen && step.when)) problems.push(`${story.id}/${step.id}: missing text`);
+      if (!EVIDENCE[step.evidence?.level] || !step.evidence.text) problems.push(`${story.id}/${step.id}: missing evidence`);
+    }
+  }
+  return problems;
+}

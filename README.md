@@ -1,0 +1,108 @@
+# Orbit Atlas
+
+A 3D space explorer for curious people aged 5 and up. Ride along with Earth, visit planets and moons, then head out to stars, galaxies and a black hole.
+
+It is a static site: plain ES modules, [Three.js](https://threejs.org/) and Vite. There is no server, account, cookie, analytics or remote asset.
+
+## Run it
+
+Needs Node 20.19 or newer.
+
+```sh
+npm ci
+npm run dev      # local development
+npm test         # unit tests, no browser needed
+npm run build    # writes dist/
+npm run preview  # serves dist/ locally
+```
+
+Add `?view=2d` to the address to use the 2D view on purpose.
+
+## Publish on GitHub Pages
+
+1. In the repository settings, open **Pages** and set the source to **GitHub Actions**.
+2. Push to `main`. `.github/workflows/deploy.yml` runs `npm ci`, the tests and the build, then deploys.
+
+Asset paths are relative (`base: './'`), so the site works at a project address such as `/orbit-atlas/`. Pull requests are tested and built but not deployed.
+
+## What is inside
+
+- **Solar System:** the Sun, eight planets, eight moons, five dwarf planets, the asteroid belt, the Kuiper Belt and the Oort Cloud.
+- **Deep Space:** two galaxies, a nebula, three star systems to visit, four exoplanets and a black hole. A wormhole is included as a clearly labeled thought experiment. It is left out of the tour because it is not known to exist.
+- **Ride Earth:** the camera travels with Earth around the Sun, with the Moon circling and a small map of the trip.
+- **Two stories:** the Sun's future, and how the Moon formed. Each step says how strong the evidence is.
+- **Three reading depths:** ages 5–7 (the default), 8–12 and 13+.
+
+## Controls
+
+| Action | Touch or mouse | Keyboard |
+| --- | --- | --- |
+| Look around | Drag | Arrow keys |
+| Zoom | Pinch, scroll, or the + and − buttons | `+` and `-` |
+| Visit a place | Tap it, its label, or its button | Tab to a button, then Enter |
+| Previous or next place | Arrows in the information panel | `[` and `]` |
+| Pause | Pause button | Space |
+| Change speed | Speed button | Tab to the button, then Enter |
+| Ride Earth | Ride Earth button | `E` |
+| Reset the view | Reset button | `R` |
+| Home | Orbit Atlas logo | `H` |
+| Close the panel | Close button | Esc |
+
+Single-key shortcuts work while the 3D view has focus, so they do not get in the way of screen readers or typing.
+
+## Accessibility
+
+- Every destination is an ordinary button in the bottom bar or in **All places**. The floating labels are only a shortcut.
+- If the device asks for reduced motion, the app starts paused and moves between places without flying. **Calm motion** in the About window does the same.
+- Without WebGL 2, or if the graphics context is lost, a 2D view takes over with the same places, text, stories and navigation.
+- **Listen** reads the text aloud using only voices the browser marks as on-device. It stays hidden when there are none, and on Android, where that mark is not dependable.
+
+## Limitations
+
+- **Not to scale.** Sizes and distances are compressed, and small worlds are enlarged.
+- **Not today's sky.** Planets start from a fixed, invented lineup. This is not an ephemeris.
+- **Not an N-body simulation.** Worlds follow simple Kepler ellipses, some gently simplified. They do not affect each other.
+- **Time is mixed on purpose.** Trips around the Sun, and the Moon's trip around Earth, use representative real periods. The moons of the outer planets and the exoplanets run eight times slower than the clock, and all spinning is slowed.
+- **Exoplanet surfaces are imagined.** Nobody has seen them.
+- **The black hole is a drawing.** It does not calculate how light bends.
+- **Earth's map is a hand-simplified outline**, so small islands and exact coastlines are missing.
+- Facts such as moon counts change as new discoveries are confirmed.
+
+## Sources and credits
+
+All pictures are original and generated in code, using shaders, canvas drawings and CSS. There are no NASA photos, and this project is not affiliated with or endorsed by NASA.
+
+Every entry links to its NASA Science sources. The main ones are:
+
+- [Solar System Facts](https://science.nasa.gov/solar-system/solar-system-facts/)
+- [Sun Facts](https://science.nasa.gov/sun/facts/)
+- [How the Moon Formed](https://science.nasa.gov/moon/formation/)
+- [Oort Cloud Facts](https://science.nasa.gov/solar-system/oort-cloud/facts/)
+- [Exoplanets](https://science.nasa.gov/exoplanets/)
+- [Black Holes](https://science.nasa.gov/universe/black-holes/)
+
+Three.js is used under the MIT License.
+
+## Code map
+
+| Path | What it does |
+| --- | --- |
+| `src/data/` | Catalog, stories and drawing data. No DOM or Three.js. |
+| `src/lib/orbits.js` | Pure orbit math |
+| `src/scene/engine.js` | Renderer, camera flights and the single animation loop |
+| `src/scene/surfaces.js` | Planet surfaces, painted once on the GPU |
+| `src/scene/*-stage*.js` | The solar system, deep space and story scenes |
+| `src/ui/` | DOM helpers, read-aloud and the 2D view |
+| `src/main.js` | State, routes, panels and keyboard |
+| `tests/` | Node tests for the data, the math and the project's promises |
+
+To add a place, add an entry to `src/data/solar.js` or `src/data/deep.js` and a matching body to the scene. `npm test` reports anything missing.
+
+## Testing
+
+`npm test` covers orbit math, catalog completeness, reading levels, routes and the privacy promises. It does not render anything, so also check these by hand in a browser:
+
+1. The opening view shows Earth, and **Ride Earth** keeps moving with it.
+2. A few places in each region, and both stories from start to finish.
+3. A phone-sized window in both orientations, using touch.
+4. Reduced motion turned on, and `?view=2d`.

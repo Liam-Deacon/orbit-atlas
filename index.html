@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Ride along with Earth and explore planets, moons, stars and galaxies. A 3D space atlas for curious people aged 5 and up." />
+    <meta name="theme-color" content="#04070f" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <title>Orbit Atlas</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body data-level="little" data-mode="hero" data-view="loading">
+    <a class="skip" href="#places-button">Skip to destinations</a>
+
+    <main class="stage">
+      <canvas id="scene" tabindex="0" role="application" aria-label="3D view of space. Arrow keys look around, plus and minus zoom, Space pauses."></canvas>
+      <div id="flat" class="flat" hidden></div>
+      <div id="labels" class="labels" aria-hidden="true"></div>
+      <div class="vignette" aria-hidden="true"></div>
+    </main>
+
+    <header class="top" id="top">
+      <h1 class="brand">
+        <button type="button" id="home" aria-label="Orbit Atlas, go to the start">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="20" rx="16" ry="6.500" fill="none" stroke="#5cc8ff" stroke-width="2.200" transform="rotate(-24 20 20)" /><circle cx="20" cy="20" r="6.500" fill="#ffb648" /><circle cx="33.500" cy="12" r="3" fill="#5cc8ff" /></svg>
+          <span>Orbit Atlas</span>
+        </button>
+      </h1>
+      <div class="top__tools">
+        <button type="button" class="badge" id="scale-note">Not to scale</button>
+        <label class="level"><span class="sr">Reading age</span><select id="level"></select></label>
+        <button type="button" class="round" id="about-button" aria-label="About and settings"></button>
+      </div>
+    </header>
+
+    <section class="hero" id="hero" aria-labelledby="hero-title">
+      <h2 id="hero-title">Hello, Earth!</h2>
+      <p>This is our home in space. Where shall we go?</p>
+      <div class="hero__actions">
+        <button type="button" class="button button--amber" id="hero-ride"></button>
+        <button type="button" class="button" id="hero-meet">Meet Earth</button>
+      </div>
+    </section>
+
+    <section class="ride" id="ride" aria-label="Ride Earth" hidden></section>
+
+    <aside class="panel" id="panel" aria-labelledby="panel-title" hidden></aside>
+
+    <div class="deck" id="deck">
+      <button type="button" class="button more" id="more" hidden></button>
+      <div class="cluster cluster--time" role="group" aria-label="Time">
+        <button type="button" class="round" id="pause"></button>
+        <button type="button" class="pill" id="speed"></button>
+      </div>
+      <nav class="console" id="console" aria-label="Destinations">
+        <div class="tabs">
+          <button type="button" class="tab" id="tab-solar">Solar System</button>
+          <button type="button" class="tab" id="tab-deep">Deep Space</button>
+          <button type="button" class="tab tab--amber" id="tab-ride"></button>
+        </div>
+        <div class="dock" id="dock"></div>
+      </nav>
+      <div class="cluster cluster--view" role="group" aria-label="View">
+        <button type="button" class="round" id="zoom-out" aria-label="Zoom out"></button>
+        <button type="button" class="round" id="zoom-in" aria-label="Zoom in"></button>
+        <button type="button" class="round" id="reset" aria-label="Reset the view"></button>
+      </div>
+    </div>
+
+    <p class="notice" id="notice" role="status" hidden></p>
+    <div class="sr" id="live" role="status" aria-live="polite"></div>
+
+    <div class="loader" id="loader">
+      <div class="loader__orbit" aria-hidden="true"><i></i></div>
+      <p>Getting the planets ready</p>
+      <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    </div>
+
+    <dialog class="dialog" id="places-dialog" aria-labelledby="places-title"></dialog>
+    <dialog class="dialog dialog--small" id="about-dialog" aria-labelledby="about-title"></dialog>
+
+    <noscript>
+      <p class="noscript">Orbit Atlas needs JavaScript to run. It works entirely in your browser and does not track you.</p>
+    </noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
