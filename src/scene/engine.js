@@ -367,7 +367,9 @@ export class SpaceEngine {
     this.heading = null;
     this.zoomGoal = null;
     this.shotShift = view.shift;
-    this.controls.minDistance = body.reach ? body.reach * 0.3 : Math.max(body.radius * 1.4, body.radius + 0.3);
+    // Regions and stories contain things that move or grow, so stay well outside.
+    if (route.view === 'story') this.controls.minDistance = view.distance * 0.25;
+    else this.controls.minDistance = body.reach ? body.reach * 0.3 : Math.max(body.radius * 1.4, body.radius + 0.3);
     this.controls.maxDistance = this.stage.maxDistance;
 
     if (jump) {

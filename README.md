@@ -28,7 +28,7 @@ Asset paths are relative (`base: './'`), so the site works at a project address 
 ## What is inside
 
 - **Solar System:** the Sun, eight planets, eight moons, five dwarf planets, the asteroid belt, the Kuiper Belt and the Oort Cloud.
-- **Deep Space:** two galaxies, a nebula, three star systems to visit, four exoplanets and a black hole. A wormhole is included as a clearly labeled thought experiment. It is left out of the tour because it is not known to exist.
+- **Deep Space:** two galaxies, a nebula, three stars, four exoplanets and a black hole. A wormhole is included as a clearly labeled thought experiment. It is left out of the tour because it is not known to exist.
 - **Ride Earth:** the camera travels with Earth around the Sun, with the Moon circling and a small map of the trip.
 - **Two stories:** the Sun's future, and how the Moon formed. Each step says how strong the evidence is.
 - **Three reading depths:** ages 5–7 (the default), 8–12 and 13+.
