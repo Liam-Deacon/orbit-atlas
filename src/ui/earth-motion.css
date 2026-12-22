@@ -1,0 +1,22 @@
+.earth-motion__hero{margin:1rem 0 .7rem;border:1px solid #4e7894;border-radius:1rem;overflow:hidden;background:#091c32}
+.earth-motion__screen svg{display:block;width:100%;height:auto}
+.earth-motion__screen text{fill:#f5f9ff;font:700 22px system-ui,sans-serif;stroke:#103450;stroke-width:4px;paint-order:stroke}
+.earth-motion__screen text[data-label]{font-size:15px;stroke-width:3px}
+.earth-motion__hero figcaption{padding:.6rem .8rem;color:#c7dcf2;font-size:.85rem}
+.earth-motion__transport{display:flex;gap:.75rem;align-items:center;margin:.8rem 0}
+.earth-motion__transport .button{min-width:6.6rem}
+.earth-motion__transport input{flex:1;min-width:0;height:2.75rem;accent-color:#8ee1f2}
+.earth-motion__story{background:#10263f;border:1px solid #405e79;border-radius:1rem;margin:1rem 0;padding:1rem}
+.earth-motion__story h4{margin:.35rem 0 .2rem}
+.earth-motion__story p{margin:.45rem 0}
+.earth-motion__tag{color:#a5e7fc;font-size:.85rem;font-weight:700}
+.earth-motion__sources a{color:#b2e7ff;text-underline-offset:3px}
+.earth-motion__buttons .button{min-height:2.75rem}
+.earth-motion__buttons button[aria-pressed=true]{background:#b5ecff;color:#072743;border-color:#b5ecff}
+.earth-motion__hemisphere{display:inline-flex;gap:.6rem;align-items:center;margin:.6rem 0 0}
+.earth-motion__hemisphere[hidden]{display:none}
+@media(max-width:520px){.earth-motion__screen text{font-size:25px}.earth-motion__screen text[data-label]{font-size:18px}.earth-motion__hero figcaption{font-size:.78rem}}
+
+
+.earth-motion__map img{display:block;width:100%;height:auto;aspect-ratio:2;object-fit:contain;background:#07182b}
+.earth-motion__map a{color:#c3f0ff}

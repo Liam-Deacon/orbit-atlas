@@ -16,6 +16,7 @@ import { kit } from '../art/kit.js';
 import { earthClock } from './earth-clock.js';
 import { missionFigure } from './mission-photos.js';
 import { MISSION_PHOTOS } from '../data/mission-photos.js';
+import { renderDrift, renderWeather } from './earth-motion.js';
 import { renderScience } from './science-labs.js';
 import { el } from './dom.js';
 
@@ -70,7 +71,11 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     const content=el('section');
     body.replaceChildren(nav,el('label',{class:'atlas-library__age'},'Reading age ',age),content);
     body.scrollTop=0;
-    if(category==='earth-history'){renderEarth(content,id);return;}
+    if(category==='earth-history'){
+      if(id==='drift'){renderDrift(content,{level:getLevel(),open});return;}
+      if(id==='weather'){renderWeather(content,{level:getLevel(),open});return;}
+      renderEarth(content,id);return;
+    }
     if(category==='science'){
       renderScience(content,{id,level:getLevel(),open,
         showDetail:()=>{setLevel('teen');render(category,id);body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();},
@@ -153,6 +158,9 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     const select=el('select',{'aria-label':'Choose an Earth chapter',onchange:event=>open('earth-history',event.target.value)},
       EARTH_STAGES.map(x=>el('option',{value:x.id,selected:x.id===e.id},x.name)));
     const mainPicture=sceneFigure(EARTH_SCENES,e.scenes[0].id,e.scenes[0].alt,e.scenes[0].caption);
+    parent.append(el('div',{class:'atlas-library__nav'},
+      button('Pangaea to today',()=>open('earth-history','drift')),
+      button('Weather in motion',()=>open('earth-history','weather'))));
     parent.append(el('p',{class:'atlas-strapline'},'EARTH HISTORY · '+(i+1)+' / '+EARTH_STAGES.length),
       el('h3',{},e.name),el('p',{},e.when),mainPicture,
       el('label',{},'Jump to a time: ',select),controls,
