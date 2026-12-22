@@ -85,7 +85,7 @@ export const STORIES = [
         swatch: ['#e2a77f', '#87432f', '#24161a'], scale: 0.7,
         little: 'Long, long ago, Earth was new. Scientists think another young world came very close.',
         junior: 'Scientists call the other world Theia. It may have been about the size of Mars. The young solar system was crowded, and big crashes were common.',
-        teen: 'Theia is inferred, not observed. Many models make it about as massive as Mars, but others use a smaller or a larger body. Where it formed is unknown, though chemistry hints that it may have come from the inner solar system.',
+        teen: 'Theia is a proposed impactor, not an observed object. Many models make it about as massive as Mars, but others use a smaller or a larger body. Where it formed is unknown, though chemistry hints that it may have come from the inner solar system.',
         evidence: { level: 'leading', text: 'Theia fits the clues well, but its size and birthplace are not settled.' },
       },
       {
@@ -101,7 +101,7 @@ export const STORIES = [
         swatch: ['#ffd49a', '#d9582b', '#3b1a18'], scale: 0.8,
         little: 'The crash may have sent hot bits of rock around and around Earth.',
         junior: 'Melted and vaporized rock spread out around Earth. Much of it fell back down, but some stayed in orbit and became the building material for the Moon.',
-        teen: 'Moon rocks are poor in easily boiled elements, consistent with intense heating. Their oxygen isotopes nearly match Earth’s, which is a puzzle: many simple models make the Moon mostly from Theia. Thorough mixing is one possible answer.',
+        teen: 'Many moderately volatile elements are depleted, but melt inclusions preserve some lunar water. Oxygen and titanium isotope ratios are remarkably Earth-like in many samples. Mixing, an impactor with similar starting material, and different impact geometries are competing explanations.',
         evidence: { level: 'open', text: 'Why Earth and the Moon are so alike chemically is still being worked out.' },
       },
       {

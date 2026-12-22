@@ -27,6 +27,9 @@ Asset paths are relative (`base: './'`), so the site works at a project address 
 
 ## What is inside
 
+- **Science Lab:** compare five modern Moon formation models and three historical alternatives. The 13+ view separates measurements from inferences and includes isotope results, the lunar core, volatile depletion, ages, tides and a worked Roche-limit estimate. Four additional labs explain stars, exoplanet measurements, redshift and planetary interiors.
+- **Image Gallery:** all locally served mission images remain accessible, with credits. The new lunar photographs and mosaic are separated from model schematics, and encyclopedia articles keep their explanatory diagrams alongside any mission photo.
+
 - **Orbit Encyclopedia:** use the heading button or open Earth History, Stars and Galaxies from the home screen. Eight planet profiles include 36 illustrated eras, interiors, space missions and clues about how we know.
 - **Earth History:** 14 illustrated chapters and 17 scenes from a young molten planet to today. Each shows the landscape, explains what changed and distinguishes ancient-life reconstructions from photographs.
 - **Beyond the Solar System:** searchable reading pages include 25 stars, 17 galaxies, plus nebulae, exoplanets and black holes. The Stars and Galaxies sections also have illustrated tours. Some have interactive 3D destinations; the others are illustrated reading pages.

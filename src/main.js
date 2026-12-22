@@ -24,7 +24,7 @@ const ui = Object.fromEntries([
 ].map((id) => [id, document.getElementById(id)]));
 
 const state = {
-  level: DEFAULT_LEVEL,
+  level: getLevel(new URLSearchParams(window.location.search).get('age') ?? DEFAULT_LEVEL).id,
   route: parseRoute(window.location.hash),
   region: 'solar',
   panelOpen: false,
@@ -224,7 +224,7 @@ function placePanel(entry) {
   const family = [entry.parent && getEntry(entry.parent), ...childrenOf(entry.id)].filter(Boolean);
   const story = entry.story && getStory(entry.story);
   const history = el('p', { class: 'history' }, content.history);
-  const exhibit = missionFigure(entry.id, { compact: true });
+  const exhibit = missionFigure(entry.id === 'moon' ? 'lunar-far-side' : entry.id, { compact: true });
   const note = el('p', { class: 'fine' }, entry.visualNote ?? 'Drawn by code for this atlas. Not a photo, and not to scale.');
 
   return [
@@ -235,6 +235,7 @@ function placePanel(entry) {
       content.wow && el('p', { class: 'wow' }, content.wow),
       el('div', { class: 'panel__actions' },
         listenButton(),
+        entry.id === 'moon' && el('button', { type: 'button', class: 'button', onclick: () => encyclopedia.open('science','moon-formation') }, 'Compare Moon formation theories'),
         story && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'story' }, onclick: () => navigate({ mode: 'story', id: story.id, step: 0 }) }, icon('book'), el('span', {}, story.name)),
         entry.id === 'earth' && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'ride' }, onclick: () => navigate({ mode: 'ride' }) }, icon('orbit'), el('span', {}, 'Ride Earth'))),
       el('dl', { class: 'facts' }, content.facts.map((fact) => el('div', {}, el('dt', {}, fact.label), el('dd', {}, fact.value)))),
@@ -267,7 +268,9 @@ function storyPanel(story, index) {
       el('p', { class: 'reading' }, step[state.level]),
       storyPicture(story, index),
       el('p', { class: `evidence evidence--${step.evidence.level}` }, el('b', {}, EVIDENCE[step.evidence.level]), state.level !== 'little' && el('span', {}, step.evidence.text)),
-      el('div', { class: 'panel__actions' }, listenButton()),
+      el('div', { class: 'panel__actions' }, listenButton(),
+        el('button', { type: 'button', class: 'button', onclick: () => encyclopedia.open('science', story.id === 'moon-origin' ? 'moon-formation' : 'stellar-physics') },
+          story.id === 'moon-origin' ? 'Compare theories & evidence' : 'How we know: stellar physics')),
       el('div', { class: 'steps' },
         el('button', { type: 'button', class: 'button', disabled: index === 0, dataset: { key: 'step-back' }, onclick: () => go(index - 1) }, 'Back'),
         el('ol', { class: 'steps__dots' }, story.steps.map((item, i) => el('li', {}, el('button', {
@@ -643,6 +646,7 @@ const encyclopedia = installEncyclopedia({
   getLevel: () => state.level,
   setLevel: level => { ui.level.value = level; ui.level.dispatchEvent(new Event("change")); },
   visit: id => navigate({mode:'place',id},{focusPanel:true}),
+  visitStory: id => navigate({mode:'story',id,step:0},{focusPanel:true}),
 });
 for (const element of document.querySelectorAll('[data-encyclopedia]')) {
   element.addEventListener('click', () => encyclopedia.open(element.dataset.encyclopedia));

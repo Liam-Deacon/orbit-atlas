@@ -15,11 +15,13 @@ import { STORY_SCENES } from '../art/story-scenes.js';
 import { kit } from '../art/kit.js';
 import { earthClock } from './earth-clock.js';
 import { missionFigure } from './mission-photos.js';
+import { MISSION_PHOTOS } from '../data/mission-photos.js';
+import { renderScience } from './science-labs.js';
 import { el } from './dom.js';
 
 const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES);
 const links = (urls) => el('ul', {}, urls.map(({title,url}) => el('li', {}, el('a', {href:url,target:'_blank',rel:'noopener noreferrer'}, title))));
-const tabs = [['planets','Planets'],['earth-history','Earth History'],['stars','Stars'],['galaxies','Galaxies'],['more','More Space']];
+const tabs = [['planets','Planets'],['earth-history','Earth History'],['stars','Stars'],['galaxies','Galaxies'],['more','More Space'],['science','Science Lab'],['images','Image Gallery']];
 const articles = Object.fromEntries(CATALOG.map(e=>[e.id,e]));
 for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',NEBULAE],['blackhole',BLACK_HOLES],['idea',IDEAS]]) {
   for (const extra of collection) {
@@ -36,7 +38,7 @@ function sceneFigure(table,id,description, caption=description) {
   return el('figure',{class:'mission-photo'},pane,el('figcaption',{},el('span',{class:'mission-photo__type'},'Illustration • not to scale'),el('p',{},caption)));
 }
 
-export function installEncyclopedia({ getLevel, setLevel, visit }) {
+export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
   const dialog=el('dialog',{class:'dialog atlas-library','aria-labelledby':'atlas-library-title'});
   const heading=el('h2',{id:'atlas-library-title'},'Orbit Encyclopedia');
   const body=el('div',{class:'dialog__body'});
@@ -69,6 +71,13 @@ export function installEncyclopedia({ getLevel, setLevel, visit }) {
     body.replaceChildren(nav,el('label',{class:'atlas-library__age'},'Reading age ',age),content);
     body.scrollTop=0;
     if(category==='earth-history'){renderEarth(content,id);return;}
+    if(category==='science'){
+      renderScience(content,{id,level:getLevel(),open,
+        showDetail:()=>{setLevel('teen');render(category,id);body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();},
+        showMoonTour:()=>{dismiss();visitStory('moon-origin');}});
+      return;
+    }
+    if(category==='images'){renderImages(content,id);return;}
     const tour=SKY_TOURS[category];
     if(tour&&tour.pages.some(([key])=>key===id)){renderSkyTour(content,category,tour,id);return;}
     if(id && articles[id]){renderArticle(content,articles[id],category);return;}
@@ -96,6 +105,36 @@ export function installEncyclopedia({ getLevel, setLevel, visit }) {
       results.replaceChildren(...grouped.filter(Boolean),...(loose.length?[cards(loose)]:[]));
     };
     search.addEventListener('input',draw);draw();
+  }
+  function renderImages(parent,id){
+    parent.append(el('h3',{},'Image Gallery'),
+      el('p',{},'Real mission images and original illustrations, all served with the atlas. Tap a mission image to open it larger.'),
+      el('div',{class:'atlas-library__nav'},
+        button('Mission photos and mosaics',()=>open('images','photos'),{'aria-current':id!=='drawings'?'page':null}),
+        button('Original illustrations',()=>open('images','drawings'),{'aria-current':id==='drawings'?'page':null})));
+    if(id==='drawings'){
+      parent.append(el('p',{},'These original drawings explain ideas. They are not photographs or simulations.'),
+        el('div',{class:'atlas-library__nav'},
+          button('All 17 Earth scenes',()=>open('earth-history')),
+          button('All Sun illustrations',()=>{dismiss();visitStory('sun-future');}),
+          button('All Moon illustrations',()=>{dismiss();visitStory('moon-origin');}),
+          button('Star tour',()=>open('stars','star-birth')),
+          button('Galaxy tour',()=>open('galaxies','galaxy-home'))),
+        el('div',{class:'lab-gallery-grid'},
+          sceneFigure(STORY_SCENES,'moon-impact','An artist’s reconstruction of a giant collision.'),
+          sceneFigure(EARTH_SCENES,'cretaceous','T. rex and Triceratops in a reconstruction of the late Cretaceous.'),
+          sceneFigure(STORY_SCENES,'sun-red-giant','A diagram of the swollen red-giant Sun.'),
+          sceneFigure(GALAXY_SCENES,'whirlpool','A diagram of the Whirlpool and its companion.')));
+      return;
+    }
+    const labels={
+      'apollo-anorthosite':'Apollo 15: sample 15415','genesis-rock':'Studying a Moon rock','lunar-far-side':'Far side of the Moon',
+      earth:'Earth: Blue Marble',mercury:'Mercury',venus:'Venus',mars:'Mars',jupiter:'Jupiter',saturn:'Saturn',uranus:'Uranus',neptune:'Neptune',
+      'cosmic-cliffs':'Cosmic Cliffs',andromeda:'Andromeda',sirius:'Sirius',betelgeuse:'Betelgeuse',whirlpool:'Whirlpool Galaxy',
+    };
+    const keyOrder=['apollo-anorthosite','genesis-rock','lunar-far-side',...Object.keys(MISSION_PHOTOS).filter(k=>!['apollo-anorthosite','genesis-rock','lunar-far-side'].includes(k))];
+    parent.append(el('div',{class:'lab-gallery-grid'},keyOrder.map(key=>
+      el('section',{},el('h4',{},labels[key]??key),missionFigure(key)))));
   }
   function renderSkyTour(parent,category,tour,id){
     const i=tour.pages.findIndex(([key])=>key===id), [,title,little,more]=tour.pages[i];
@@ -169,9 +208,12 @@ export function installEncyclopedia({ getLevel, setLevel, visit }) {
     }
     if(e.id==='earth')parent.append(button('Take the illustrated Earth History tour',()=>open('earth-history')));
     const clue=PLANET_DETECTIVES[e.id];if(clue) parent.append(el('h4',{},clue.clue),el('p',{},clue[level]),links([{title:'Source for this clue',url:clue.source}]));
-    const photo=missionFigure(e.id==='carina-nebula'?'cosmic-cliffs':e.id);
+    const lab={moon:'moon-formation',earth:'planet-interiors',jupiter:'planet-interiors',saturn:'planet-interiors',sun:'stellar-physics'}[e.id]
+      || ({star:'stellar-physics',galaxy:'galaxy-redshift',exoplanet:'exoplanet-evidence'})[e.group];
+    if(lab)parent.append(button(e.id==='moon'?'Compare Moon formation theories':'Open the Science Lab',()=>open('science',lab)));
+    const photo=missionFigure(({ 'carina-nebula':'cosmic-cliffs', moon:'lunar-far-side' })[e.id]??e.id);
     if(photo) parent.append(photo);
-    else if(cosmos[e.id]) parent.append(sceneFigure(cosmos,e.id,e.alt||'A drawing of '+e.name+' based on astronomical observations.'));
+    if(cosmos[e.id]) parent.append(sceneFigure(cosmos,e.id,e.alt||'A drawing of '+e.name+' based on astronomical observations.'));
     else if(e.group==='star'&&e.radius&&e.temp) parent.append(sceneFigure({star:k=>drawStarSize(k,e)},'star','Illustrative size and colour comparison with the Sun.'));
     const stats=[...(e.facts??[])];
     for (const [label,key,unit] of [['Distance','distance','light-years'],['Width','width','light-years'],['Radius','radius','Sun radii'],['Surface temperature','temp','K'],['Brightness','light','Suns']]) {
