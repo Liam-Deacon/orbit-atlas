@@ -6,7 +6,7 @@ import { LabelLayer } from '../src/scene/labels.js';
 import { DOCK, entriesIn, neighborOf } from '../src/data/catalog.js';
 
 test('deep-space dock and next/previous follow the same real destinations', () => {
-  assert.deepEqual(DOCK.deep, entriesIn('deep', { includeHypothetical: false }).map(({id}) => id));
+  assert.deepEqual(DOCK.deep, entriesIn('deep', { includeHypothetical: false }).filter(entry => !entry.atlasOnly).map(({id}) => id));
   assert.equal(neighborOf('andromeda', 1).id, 'whirlpool');
   assert.equal(neighborOf('whirlpool', -1).id, 'andromeda');
   assert.ok(!DOCK.deep.includes('wormhole'));

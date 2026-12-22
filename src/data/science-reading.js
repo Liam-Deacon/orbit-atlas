@@ -466,5 +466,5 @@ const methods = {
 };
 export function objectScience(entry) {
   const profile = SCIENCE_PROFILES[entry.id] ?? {};
-  return {fact:profile.fact ?? entry.little?.wow, evidence:profile.evidence ?? methods[entry.group]};
+  return {fact:profile.fact ?? entry.little?.wow, evidence:profile.evidence ?? entry.evidence ?? methods[entry.group]};
 }

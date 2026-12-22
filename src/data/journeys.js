@@ -38,10 +38,10 @@ export const JOURNEYS={
       event('2000-12-30','Jupiter','Jupiter gravity assist','Jupiter gives them one more nudge toward Saturn.','Cassini observed Jupiter as a flyby, while Galileo was already orbiting it.'),
       event('2004-07-01','Saturn','Enter Saturn orbit','Cassini turns on its engine to slow down near Saturn.','Orbit insertion took place around the June 30 PDT / July 1 UTC date boundary. The spacecraft burned its main engine to be captured by Saturn’s gravity.'),
       event('2004-12-25','Release','Huygens separates','The little probe drifts away from Cassini.','The probe followed its own intercept trajectory. Cassini changed course so it would fly safely past Titan while relaying data.'),
-      event('2005-01-14','Titan','Huygens lands on Titan','A parachute carries Huygens through Titan’s orange haze.','ESA’s Huygens landed at about 11:30 UTC. Cassini did not land; it received the probe’s radio signal and relayed data to Earth.'),
+      event('2005-01-14','Titan','Huygens lands on Titan','A parachute carries Huygens through Titan’s orange haze.','ESA’s Huygens landed at about 11:38 UTC. Cassini did not land; it received the probe’s radio signal and relayed data to Earth.'),
       event('2017-09-15','Finale','Cassini’s grand finale','Cassini dives into Saturn to finish its mission.','NASA deliberately sent Cassini into Saturn’s atmosphere to avoid a future collision that could contaminate a moon of astrobiological interest.'),
     ], points:[[32,184],[104,134],[180,174],[251,111],[322,153],[398,83],[474,122],[552,171],[625,110]],
-    sources:[['NASA · Cassini mission timeline','https://science.nasa.gov/mission/cassini/the-journey/timeline/'],['ESA · Huygens release and landing','https://www.esa.int/articles/about-us/directorates/operations/cassini-huygens-operations']],
+    sources:[['NASA · Cassini mission timeline','https://science.nasa.gov/mission/cassini/the-journey/timeline/'],['Huygens mission team · Touchdown analysis','https://archives.esac.esa.int/psa/ftp/CASSINI-HUYGENS/HUYGENS_HK/HP-SSA-HK-2-3-V1.0/DOCUMENT/PUBLICATIONS/HUYGENS_OVERVIEW_NATURE2005.PDF#page=2'],['ESA · Descent reconstructed from Huygens observations','https://www.esa.int/media/huygens-s-descent-to-titan-s-surface-en-365763']],
   },
   'new-horizons':{
     name:'New Horizons',tagline:'Pluto’s heart and a distant world shaped like two joined lumps',accent:'#f3a7ec',

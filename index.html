@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body data-level="little" data-mode="hero" data-view="loading">
-    <a class="skip" href="#places-button">Skip to destinations</a>
+    <a class="skip" href="#atlas-toggle">Skip to Atlas menu</a>
 
     <main class="stage">
       <canvas id="scene" tabindex="0" role="application" aria-label="3D view of space. Arrow keys look around, plus and minus zoom, Space pauses."></canvas>
@@ -22,18 +22,24 @@
     </main>
 
     <header class="top" id="top">
-      <h1 class="brand">
-        <button type="button" id="home" aria-label="Orbit Atlas, go to the start">
-          <svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="20" rx="16" ry="6.500" fill="none" stroke="#5cc8ff" stroke-width="2.200" transform="rotate(-24 20 20)" /><circle cx="20" cy="20" r="6.500" fill="#ffb648" /><circle cx="33.500" cy="12" r="3" fill="#5cc8ff" /></svg>
-          <span>Orbit Atlas</span>
-        </button>
-      </h1>
-      <div class="top__tools">
-        <button type="button" class="badge atlas-launch" data-encyclopedia="planets">Encyclopedia</button>
-        <button type="button" class="badge" id="scale-note">Not to scale</button>
-        <label class="level"><span class="sr">Reading mode</span><select id="level"></select></label>
-        <button type="button" class="round" id="about-button" aria-label="About and settings"></button>
+      <div class="atlas-shell__scrim" id="atlas-scrim" hidden></div>
+      <div class="atlas-shell">
+        <h1 class="brand">
+          <button type="button" id="atlas-toggle" aria-expanded="false" aria-controls="atlas-menu">
+            <svg class="brand__mark" viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="20" rx="16" ry="6.500" fill="none" stroke="#5cc8ff" stroke-width="2.200" transform="rotate(-24 20 20)" /><circle cx="20" cy="20" r="6.500" fill="#ffb648" /><circle cx="33.500" cy="12" r="3" fill="#5cc8ff" /></svg>
+            <span>Atlas</span>
+            <svg class="brand__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </h1>
+        <nav class="atlas-shell__menu" id="atlas-menu" aria-label="Atlas tools" hidden>
+          <button type="button" id="atlas-places"><b>Find a place</b><span>Search worlds and guides</span></button>
+          <button type="button" id="atlas-encyclopedia"><b>Encyclopedia</b><span>Explore the collections</span></button>
+          <button type="button" id="atlas-about"><b>Help and settings</b><span>Controls, scale and calm motion</span></button>
+          <button type="button" id="atlas-reset"><b>Reset view</b><span>Return to the original zoom</span></button>
+          <button type="button" id="home"><b>Back to Earth</b><span>Return to the start</span></button>
+        </nav>
       </div>
+      <label class="level"><span class="sr">Reading mode</span><select id="level"></select></label>
     </header>
 
     <section class="hero" id="hero" aria-labelledby="hero-title">
@@ -43,10 +49,7 @@
         <button type="button" class="button button--amber" id="hero-ride"></button>
         <button type="button" class="button" id="hero-meet">Meet Earth</button>
         <button type="button" class="button" data-encyclopedia="earth-history">Earth History</button>
-        <button type="button" class="button" data-encyclopedia="stars">Stars</button>
-        <button type="button" class="button" data-encyclopedia="galaxies">Galaxies</button>
-        <button type="button" class="button" data-encyclopedia="science">Science Lab</button>
-        <button type="button" class="button" data-encyclopedia="journeys">Spacecraft Journeys</button>
+
       </div>
     </section>
 
@@ -69,6 +72,10 @@
         <div class="dock" id="dock"></div>
       </nav>
       <div class="cluster cluster--view" role="group" aria-label="View">
+        <div class="place-nav" id="place-nav" role="group" aria-label="Previous or next place" hidden>
+          <button type="button" class="round" id="place-previous" aria-label="Previous place"></button>
+          <button type="button" class="round" id="place-next" aria-label="Next place"></button>
+        </div>
         <button type="button" class="round" id="zoom-out" aria-label="Zoom out"></button>
         <button type="button" class="round" id="zoom-in" aria-label="Zoom in"></button>
         <button type="button" class="round" id="reset" aria-label="Reset the view"></button>

@@ -121,6 +121,13 @@ export const SOLAR_BODIES = [
     surface: { kind: 'rock', colors: ['#c4c4c8', '#f5f5f8', '#dcd7d0'], params: [2, 6, 0.4, 0.15], seed: 20, size: 512 },
     bump: 0.03, minor: true,
   },
+  // Sedna uses a representative period. The display compresses both distances
+  // and eccentricity; orientation, spin and the surface are also schematic.
+  {
+    id: 'sedna', radius: 0.47, a: 710, e: 0.71, inclination: 12, node: 144, peri: 311,
+    period: 4160000, phase: 0.008, spin: 50, tilt: 0, minor: true,
+    surface: { kind: 'rock', colors: ['#573232', '#a86255', '#cf957c'], params: [2, 4, 0.7, 0.16], seed: 25, size: 512 },
+  },
 ];
 
 export const REGIONS_3D = Object.freeze({

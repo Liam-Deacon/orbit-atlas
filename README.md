@@ -143,3 +143,10 @@ Horizons. It is an animated chart of sourced milestones. It is not an
 ephemeris or live flight tracker. The player starts paused, supports scrubbing
 and step navigation, and replaces interpolated motion with fixed chapters if
 the browser requests reduced motion.
+
+## Explorer update: find a place and look closer
+
+- Select **Atlas** (top left) for the finder, encyclopedia and scale/settings help. The finder searches names, aliases (including Messier designations), worlds and guides on-device. The phone layout puts previous/next next to zoom, with those arrows only for a selected place.
+- Select **Moons**, **Composition**, **Points of interest**, or **Interesting facts** in an object's panel. Moon lists identify their source and scope; the atlas models only a subset in 3D. The planet interiors are explanatory models, not direct photographs. Each fact deck differentiates observed images from original illustrations.
+- **Star Types** compares spectral temperatures and evolutionary types. The illustrated Hertzsprung–Russell diagram is qualitative. Objects that have no distinct 3D scene open as encyclopedia articles, not a jump to an unrelated simulated coordinate.
+- **Dwarf Worlds** separates the five conventionally recognised dwarf planets from candidates. Sedna's scene uses a representative eccentric and strongly compressed orbit, not current coordinates or observed surface detail.

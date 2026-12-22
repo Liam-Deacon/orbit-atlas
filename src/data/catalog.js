@@ -5,6 +5,7 @@ import { deepEntries } from './deep.js';
 import { observatoryEntries } from './observatory.js';
 import { EVIDENCE, STORIES, getStory } from './stories.js';
 import { clamp } from '../lib/orbits.js';
+import { explorerEntries } from './explorer-catalog.js';
 import { objectScience } from './science-reading.js';
 
 const extensionFor = (id) => observatoryEntries.find((entry) => entry.id === id);
@@ -14,7 +15,7 @@ const deepTour = deepEntries.flatMap((entry) => {
   return [entry];
 });
 
-export const CATALOG = [...solarEntries, ...deepTour];
+export const CATALOG = [...solarEntries, ...deepTour, ...explorerEntries];
 const byId = new Map(CATALOG.map((entry) => [entry.id, entry]));
 
 export const REGIONS = Object.freeze({
@@ -42,6 +43,7 @@ export const GROUPS = Object.freeze({
     ['planet', 'Planets'],
     ['moon', 'Moons'],
     ['dwarf', 'Dwarf planets'],
+    ['candidate', 'Dwarf planet candidates'],
     ['region', 'Belts and clouds'],
   ],
   deep: [
@@ -56,7 +58,7 @@ export const GROUPS = Object.freeze({
 
 // The short list shown along the bottom of the screen.
 export const DOCK = Object.freeze({
-  solar: ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'asteroid-belt', 'kuiper-belt', 'oort-cloud'],
+  solar: ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'sedna', 'asteroid-belt', 'kuiper-belt', 'oort-cloud'],
   deep: deepTour.filter((entry) => !entry.hypothetical).map((entry) => entry.id),
 });
 
@@ -87,8 +89,8 @@ export function childrenOf(id) {
 /** Previous or next real destination in the same region. Ideas are never in the tour. */
 export function neighborOf(id, step) {
   const entry = getEntry(id);
-  if (!entry || entry.hypothetical) return null;
-  const tour = entriesIn(entry.region, { includeHypothetical: false });
+  if (!entry || entry.hypothetical || entry.atlasOnly) return null;
+  const tour = entriesIn(entry.region, { includeHypothetical: false }).filter((item) => !item.atlasOnly);
   const index = tour.indexOf(entry);
   return tour[(index + step + tour.length) % tour.length];
 }
@@ -131,7 +133,7 @@ export function parseRoute(hash) {
       return { mode: 'story', id, step };
     }
   }
-  if (byId.has(value)) return { mode: 'place', id: value };
+  if (byId.has(value) && !byId.get(value).atlasOnly) return { mode: 'place', id: value };
   return { mode: 'hero' };
 }
 
@@ -142,7 +144,7 @@ export function validateCatalog(entries = CATALOG, stories = STORIES) {
   const official = (source) => {
     try {
       const url = new URL(source.url);
-      return Boolean(source.title) && url.protocol === 'https:' && url.hostname === 'science.nasa.gov';
+      return Boolean(source.title) && url.protocol === 'https:' && (url.hostname === 'nasa.gov' || url.hostname.endsWith('.nasa.gov') || /(^|\.)(esa\.int|esahubble\.org|stsci\.edu|eso\.org|noirlab\.edu|caltech\.edu|iau\.org|si\.edu|nature\.com|iop\.org|sciencedirect\.com|arxiv\.org|hawaii\.edu|doi\.org)$/.test(url.hostname));
     } catch {
       return false;
     }
@@ -157,12 +159,12 @@ export function validateCatalog(entries = CATALOG, stories = STORIES) {
     need(entry.junior && entry.teen && entry.history, 'missing older text or history');
     need(entry.facts?.length >= 5 && entry.facts.every((fact) => fact.length === 2), 'needs at least 5 facts');
     need(entry.swatch?.length === 3, 'needs 3 swatch colors');
-    need(entry.sources?.length > 0 && entry.sources.every(official), 'needs official NASA sources');
+    need(entry.sources?.length > 0 && entry.sources.every(official), 'needs institutional primary sources');
     need(!entry.parent || entries.some((other) => other.id === entry.parent), 'unknown parent');
     need(!entry.story || stories.some((story) => story.id === entry.story), 'unknown story');
   }
   for (const story of stories) {
-    if (!story.sources.every(official)) problems.push(`${story.id}: needs official NASA sources`);
+    if (!story.sources.every(official)) problems.push(`${story.id}: needs institutional primary sources`);
     for (const step of story.steps) {
       if (!(step.little && step.junior && step.teen && step.when)) problems.push(`${story.id}/${step.id}: missing text`);
       if (!EVIDENCE[step.evidence?.level] || !step.evidence.text) problems.push(`${story.id}/${step.id}: missing evidence`);

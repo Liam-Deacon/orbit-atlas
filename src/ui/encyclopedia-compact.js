@@ -1,4 +1,7 @@
 import { CATALOG, LEVELS, readingTier } from '../data/catalog.js';
+import { starTypes } from '../data/explorer-catalog.js';
+import { renderExplorerDetails, explorerStatFilter } from './explorer-details.js';
+import './explorer-catalog.css';
 import { objectScience } from '../data/science-reading.js';
 import { TERRAIN } from '../data/terrain.js';
 import { renderTerrain } from './terrain.js';
@@ -26,8 +29,9 @@ import { renderScience } from './science-labs.js';
 import { el } from './dom.js';
 
 const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES);
+const appendContent = (parent, ...items) => parent.append(...items.filter(Boolean));
 const links = (urls) => el('ul', {}, urls.map(({title,url}) => el('li', {}, el('a', {href:url,target:'_blank',rel:'noopener noreferrer'}, title))));
-const tabs = [['planets','Planets'],['earth-history','Earth History'],['stars','Stars'],['galaxies','Galaxies'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
+const tabs = [['planets','Planets'],['earth-history','Earth History'],['stars','Stars'],['star-types','Star Types'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
 const articles = Object.fromEntries(CATALOG.map(e=>[e.id,e]));
 for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',NEBULAE],['blackhole',BLACK_HOLES],['idea',IDEAS]]) {
   for (const extra of collection) {
@@ -35,6 +39,7 @@ for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',
     articles[extra.id] = {...entry, ...extra, group, artOnly: !entry, introHistory: entry?.history};
   }
 }
+export const categoryFor = e => ({star:'stars',nebula:'stars',galaxy:'galaxies',planet:'planets',dwarf:'dwarf-worlds',candidate:'dwarf-worlds'})[e.group] ?? 'more';
 const value = (number) => number.toLocaleString('en-GB',{maximumSignificantDigits:5});
 
 function sceneFigure(table,id,description, caption=description) {
@@ -42,6 +47,20 @@ function sceneFigure(table,id,description, caption=description) {
   const k=kit('exhibit-'+id), pane=el('div');
   pane.innerHTML=k.wrap(table[id](k),{alt:description});
   return el('figure',{class:'mission-photo'},pane,el('figcaption',{},el('span',{class:'mission-photo__type'},'Illustration • not to scale'),el('p',{},caption)));
+}
+
+function starLifeFigure() {
+  const diagram=el('div',{class:'type-life__drawing'});
+  // This is an original qualitative diagram, not a plot of observations.
+  diagram.innerHTML='<svg viewBox="0 0 560 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schematic Hertzsprung–Russell diagram: main sequence from hot and bright to cool and faint; giants top right; white dwarfs bottom left"><defs><linearGradient id="hr-colours"><stop stop-color="#83b2ff"/><stop offset=".5" stop-color="#fff3bc"/><stop offset="1" stop-color="#ff916c"/></linearGradient></defs><rect width="560" height="330" rx="16" fill="#0c172d"/><path d="M65 32v236h466 M58 42l7-10 7 10 M520 261l11 7-11 7" fill="none" stroke="#a1b5d1" stroke-width="2"/><path d="M112 63C225 93 250 176 478 237" fill="none" stroke="url(#hr-colours)" stroke-width="19" stroke-linecap="round" opacity=".87"/><circle cx="322" cy="179" r="7" fill="#ffeaab" stroke="#132341" stroke-width="3"/><ellipse cx="422" cy="78" rx="66" ry="27" fill="#a44533" opacity=".85"/><ellipse cx="162" cy="218" rx="59" ry="19" fill="#345db4" opacity=".85"/><g fill="#eaf3ff" font-family="system-ui,sans-serif" font-size="19"><text x="18" y="29">Bright</text><text x="21" y="249">Faint</text><text x="252" y="128">Main sequence</text><text x="343" y="177">Sun</text><text x="386" y="84">Giants</text><text x="99" y="224">White dwarfs</text><text x="66" y="298">Hotter</text><text x="444" y="298">Cooler</text><text x="219" y="318">Surface temperature</text></g></svg>';
+  return el('figure',{class:'type-life'},diagram,el('figcaption',{},'How astronomers group stars by luminosity and surface temperature. The main sequence runs diagonally; cool giants can still be bright because they’re enormous. Positions are schematic, not measurements.'));
+}
+
+export function explorerFigure(entry) {
+  const {src,alt,credit,source}=entry.image;
+  return el('figure',{class:'mission-photo'},el('img',{src:import.meta.env.BASE_URL+src,alt,loading:'lazy',decoding:'async'}),
+    el('figcaption',{},el('span',{class:'mission-photo__type'},entry.image.type??'Observation'),
+      el('a',{href:typeof source==='string'?source:source.url,target:'_blank',rel:'noopener noreferrer'},credit)));
 }
 
 export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
@@ -90,19 +109,23 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
       return;
     }
     if(category==='images'){renderImages(content,id);return;}
+    if(category==='star-types'){renderStarTypes(content,id);return;}
     const tour=SKY_TOURS[category];
     if(tour&&tour.pages.some(([key])=>key===id)){renderSkyTour(content,category,tour,id);return;}
     if(id && articles[id]){renderArticle(content,articles[id],category);return;}
     const name=tabs.find(([key])=>key===category)[1];
     const search=el('input',{type:'search','aria-label':'Search '+name,placeholder:'Find a topic…'});
     const results=el('div',{'aria-live':'polite'});
-    content.append(el('h3',{},name),tour&&button(tour.title+' · Illustrated tour',()=>open(category,tour.pages[0][0])),search,results);
-    const items=Object.values(articles).filter(e=>category==='planets'?e.group==='planet':category==='stars'?['star','nebula'].includes(e.group):category==='galaxies'?e.group==='galaxy':!['planet','star','nebula','galaxy'].includes(e.group));
+    appendContent(content,el('h3',{},name),
+      category==='stars'&&button('Learn the types of stars',()=>open('star-types')),
+      category==='dwarf-worlds'&&el('p',{},'Compare recognised dwarf planets with candidates such as Sedna. Candidate status is not a formal designation.'),
+      tour&&button(tour.title+' · Illustrated tour',()=>open(category,tour.pages[0][0])),search,results);
+    const items=Object.values(articles).filter(e=>categoryFor(e)===category);
     const draw=()=>{
       const words=search.value.trim().toLocaleLowerCase().split(/\s+/);
       const query=words.map(word=>word.replace(/[^a-z0-9]/g,'')).filter(Boolean);
       const shown=items.filter(e=>{
-        const combined=[e.name,e.id,e.kind,e.line,e.sky].join(' ').toLocaleLowerCase();
+        const combined=[e.name,e.id,e.kind,e.line,e.sky,...(e.aliases??[])].join(' ').toLocaleLowerCase();
         const joined=combined.replace(/[^a-z0-9]/g,'');
         return query.every(word=>joined.includes(word));
       });
@@ -117,6 +140,26 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
       results.replaceChildren(...grouped.filter(Boolean),...(loose.length?[cards(loose)]:[]));
     };
     search.addEventListener('input',draw);draw();
+  }
+  function renderStarTypes(parent,id){
+    const selected=starTypes.find(x=>x.id===id);
+    const palette=['#8ab5ff','#acd0ff','#e0edff','#fff1d7','#ffe4a1','#ffbe79','#ff8e6e'];
+    parent.append(el('h3',{},selected?.name??'What kind of star is that?'));
+    if(!selected){
+      parent.append(el('p',{},'Colour and spectrum tell you about surface temperature. Giants, dwarfs and stellar remnants tell you something different: how big a star is or where it is in its life.'),
+        el('figure',{class:'type-spectrum','aria-label':'Spectral classes from hottest O to coolest M'},
+          el('div',{class:'type-spectrum__row'},[...'OBAFGKM'].map((letter,i)=>el('span',{style:'--star-tint:'+palette[i]},letter))),
+          el('figcaption',{},'Hotter → cooler · spectral types, not life stages · colours are illustrative.')),
+        starLifeFigure(),
+        ...[...new Set(starTypes.map(item=>item.category))].map(group=>el('section',{},
+          el('h4',{},group),el('div',{class:'type-cards'},starTypes.filter(item=>item.category===group).map(item=>
+            el('button',{type:'button',onclick:()=>open('star-types',item.id)},el('strong',{},item.name),el('span',{},item.summary)))))));
+      return;
+    }
+    parent.append(button('All star types',()=>open('star-types')),el('p',{},selected.summary),el('p',{},selected.detail));
+    const examples=(selected.examples??[]).map(id=>articles[id]).filter(Boolean);
+    if(examples.length)parent.append(el('h4',{},'Examples in the atlas'),el('div',{class:'atlas-library__cards'},examples.map(e=>button(e.name,()=>open(categoryFor(e),e.id)))));
+    if(selected.source)parent.append(links(Array.isArray(selected.source)?selected.source:[selected.source]));
   }
   function renderImages(parent,id){
     parent.append(el('h3',{},'Image Gallery'),
@@ -145,6 +188,9 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
       'cosmic-cliffs':'Cosmic Cliffs',andromeda:'Andromeda',sirius:'Sirius',betelgeuse:'Betelgeuse',whirlpool:'Whirlpool Galaxy',
     };
     const keyOrder=['apollo-anorthosite','genesis-rock','lunar-far-side',...Object.keys(MISSION_PHOTOS).filter(k=>!['apollo-anorthosite','genesis-rock','lunar-far-side'].includes(k))];
+    const newImages=Object.values(articles).filter(e=>e.image);
+    if(newImages.length)parent.append(el('h4',{},'New telescope observations'),
+      el('div',{class:'lab-gallery-grid'},newImages.map(e=>el('section',{},el('h4',{},e.name),explorerFigure(e)))));
     parent.append(el('div',{class:'lab-gallery-grid'},keyOrder.map(key=>
       el('section',{},el('h4',{},labels[key]??key),missionFigure(key)))));
   }
@@ -193,11 +239,13 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     const level=getLevel();
     const text = level==='little'?(typeof e.little==='string'?e.little:e.little?.text):e[readingTier(level)];
     const {fact,evidence}=objectScience(e);
-    parent.append(button('Back to '+tabs.find(([key])=>key===category)[1],()=>open(category)),
+    appendContent(parent,button('Back to '+tabs.find(([key])=>key===category)[1],()=>open(category)),
       el('p',{class:'atlas-strapline'},e.kind||'Sky encyclopedia'),
       el('h3',{},e.name),e.line&&el('p',{},e.line),text&&text!==e.line&&el('p',{},text),
-      !e.artOnly&&button('Visit in the sky',()=>{dismiss();visit(e.id);}));
-    if(fact)parent.append(el('aside',{class:'object-fact'},el('strong',{},'Cool fact. '),fact));
+      !e.artOnly&&!e.atlasOnly&&button('Visit in the sky',()=>{dismiss();visit(e.id);}));
+    parent.append(renderExplorerDetails(e,{wow:fact,level,facts:(e.facts??[]).map(([label,value])=>({label,value}))},{
+      onPlace: id=>{ const target=articles[id]; if(target)open(categoryFor(target),id); }, onEncyclopedia: open,
+    }));
     if(level==='science'&&evidence)parent.append(el('aside',{class:'science-note'},el('h4',{},'Evidence and interpretation'),el('p',{},evidence)));
     if(TERRAIN[e.id])parent.append(button('Explore elevation maps',()=>open('terrain',e.id)));
 
@@ -231,11 +279,12 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     const lab={moon:'moon-formation',earth:'planet-interiors',jupiter:'planet-interiors',saturn:'planet-interiors',sun:'stellar-physics'}[e.id]
       || ({star:'stellar-physics',galaxy:'galaxy-redshift',exoplanet:'exoplanet-evidence'})[e.group];
     if(lab)parent.append(button(e.id==='moon'?'Compare Moon formation theories':'Open the Science Lab',()=>open('science',lab)));
+    if(e.image)parent.append(explorerFigure(e));
     const photo=missionFigure(({ 'carina-nebula':'cosmic-cliffs', moon:'lunar-far-side' })[e.id]??e.id);
     if(photo) parent.append(photo);
     if(cosmos[e.id]) parent.append(sceneFigure(cosmos,e.id,e.alt||'A drawing of '+e.name+' based on astronomical observations.'));
     else if(e.group==='star'&&e.radius&&e.temp) parent.append(sceneFigure({star:k=>drawStarSize(k,e)},'star','Illustrative size and colour comparison with the Sun.'));
-    const stats=[...(e.facts??[])];
+    const stats=(e.facts??[]).filter(([label,value])=>explorerStatFilter(e,{label,value}));
     for (const [label,key,unit] of [['Distance','distance','light-years'],['Width','width','light-years'],['Radius','radius','Sun radii'],['Surface temperature','temp','K'],['Brightness','light','Suns']]) {
       if(typeof e[key]==='number'&&!stats.some(pair=>pair[0]===label))stats.push([label,value(e[key])+' '+unit]);
     }
@@ -248,5 +297,11 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     const sources=[...((planet?.sources??e.sources)??[SOURCES.galaxies])];if(planet&&!sources.includes(SOURCES.solarSystem))sources.push(SOURCES.solarSystem);
     parent.append(el('h4',{},'Sources'),links(sources));
   }
-  return {open,readLocation};
+  const searchExtras=[
+    ...Object.values(articles).filter(e=>e.artOnly||e.atlasOnly).map(e=>({id:e.id,name:e.name,kind:e.kind??'Encyclopedia topic',aliases:e.aliases??[],region:e.region??'deep',category:categoryFor(e)})),
+    ...starTypes.map(e=>({id:e.id,name:e.name,kind:'Star types guide',aliases:e.aliases??[],region:'learn',category:'star-types'})),
+    {id:'',name:'Types of stars',kind:'Star types guide',aliases:['stellar classification','star types','spectral classes'],region:'learn',category:'star-types'},
+  ];
+  const openObject = id => articles[id] && open(categoryFor(articles[id]),id);
+  return {open,openObject,readLocation,searchExtras};
 }

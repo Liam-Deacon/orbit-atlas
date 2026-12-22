@@ -1,7 +1,7 @@
 // App controller: one state object, one route, one view (3D or 2D).
 
 import {
-  DOCK, LEVELS, REGIONS, childrenOf, contentFor, getEntry, getLevel, groupsIn, neighborOf, parseRoute, routeToHash, readingTier, resolveLevel,
+  DOCK, LEVELS, REGIONS, childrenOf, contentFor, getEntry, getLevel, neighborOf, parseRoute, routeToHash, readingTier, resolveLevel,
 } from './data/catalog.js';
 import { EVIDENCE, STORIES, getStory } from './data/stories.js';
 import { getBody } from './data/bodies.js';
@@ -10,16 +10,18 @@ import { $, el, icon, orb } from './ui/dom.js';
 import { createNarrator } from './ui/speech.js';
 import { FlatView } from './ui/flat-view.js';
 import { missionFigure } from './ui/mission-photos.js';
-import { installEncyclopedia } from './ui/encyclopedia-compact.js';
+import { installEncyclopedia, categoryFor, explorerFigure } from './ui/encyclopedia-compact.js';
 import { STORY_SCENES } from './art/story-scenes.js';
 import { kit } from './art/kit.js';
+import { installAtlasMenu, renderPlaces, renderPlaceNavigation } from './ui/atlas-shell.js';
+import { renderExplorerDetails, explorerStatFilter } from './ui/explorer-details.js';
 import { TERRAIN } from './data/terrain.js';
 
 const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const sheetQuery = window.matchMedia('(max-width: 820px) and (orientation: portrait)');
 
 const ui = Object.fromEntries([
-  'scene', 'flat', 'labels', 'top', 'home', 'scale-note', 'level', 'about-button', 'hero', 'hero-ride', 'hero-meet', 'ride', 'panel', 'deck', 'more',
+  'scene', 'flat', 'labels', 'top', 'level', 'hero', 'hero-ride', 'hero-meet', 'ride', 'panel', 'deck', 'more',
   'pause', 'speed', 'console', 'tab-solar', 'tab-deep', 'tab-ride', 'dock', 'zoom-out', 'zoom-in', 'reset', 'notice', 'live', 'loader', 'progress',
   'places-dialog', 'about-dialog',
 ].map((id) => [id, document.getElementById(id)]));
@@ -137,6 +139,7 @@ function render() {
   ui['tab-solar'].setAttribute('aria-pressed', String(state.region === 'solar' && route.mode !== 'ride'));
   ui['tab-deep'].setAttribute('aria-pressed', String(state.region === 'deep'));
   ui['tab-ride'].setAttribute('aria-pressed', String(route.mode === 'ride'));
+  renderPlaceNavigation(route.mode === 'place' ? getEntry(route.id) : null, id => visitObject(id, {focusPanel:false}));
   renderDock();
   renderRide();
   renderPanel();
@@ -187,7 +190,7 @@ function renderPanel() {
   if (!relevant) return;
 
   const name = route.mode === 'place' ? getEntry(route.id).name : getStory(route.id).name;
-  ui.more.replaceChildren(icon('info'), el('span', {}, `About ${name}`));
+  ui.more.replaceChildren(el('span', {}, `About ${name}`));
   if (!state.panelOpen) return;
   ui.panel.replaceChildren(...(route.mode === 'place' ? placePanel(getEntry(route.id)) : storyPanel(getStory(route.id), route.step)));
   ui.panel.scrollTop = 0;
@@ -219,32 +222,29 @@ function listenButton() {
 function placePanel(entry) {
   const content = contentFor(entry, state.level);
   const little = content.level === 'little';
-  const to = (step) => {
-    const other = neighborOf(entry.id, step);
-    return other && { label: `${step < 0 ? 'Previous' : 'Next'}: ${other.name}`, go: () => navigate({ mode: 'place', id: other.id }) };
-  };
   const family = [entry.parent && getEntry(entry.parent), ...childrenOf(entry.id)].filter(Boolean);
   const story = entry.story && getStory(entry.story);
   const history = el('p', { class: 'history' }, content.history);
-  const exhibit = missionFigure(entry.id === 'moon' ? 'lunar-far-side' : entry.id, { compact: true });
-  const note = el('p', { class: 'fine' }, entry.visualNote ?? 'Drawn by code for this atlas. Not a photo, and not to scale.');
+  const exhibit = entry.image ? explorerFigure(entry) : missionFigure(entry.id === 'moon' ? 'lunar-far-side' : entry.id, { compact: true });
+  const note = entry.visualNote && el('p', { class: 'fine' }, entry.visualNote);
 
   return [
-    panelHead({ kicker: entry.kind, title: entry.name, item: entry, before: to(-1), after: to(1) }),
+    panelHead({ kicker: entry.kind, title: entry.name, item: entry }),
     el('div', { class: 'panel__body' },
       entry.hypothetical && el('p', { class: 'idea' }, el('b', {}, 'Just an idea.'), ' Not proven, and not a real place to visit.'),
+      renderExplorerDetails(entry, content, { onPlace: visitObject, onEncyclopedia: (category,id) => encyclopedia.open(category,id) }),
       el('p', { class: 'reading' }, content.text),
-      content.wow && el('p', { class: 'wow' }, el('strong', {}, 'Cool fact. '), content.wow),
       content.evidence && el('aside', { class: 'science-note' }, el('h3', {}, 'Evidence and interpretation'), el('p', {}, content.evidence)),
       el('div', { class: 'panel__actions' },
         listenButton(),
+        el('button', { type: 'button', class: 'button button--quiet', dataset: { key: 'article' }, onclick: () => encyclopedia.open(categoryFor(entry),entry.id) }, 'Read the encyclopedia entry'),
         TERRAIN[entry.id] && el('button', { type: 'button', class: 'button', dataset: { key: 'terrain' }, onclick: () => encyclopedia.open('terrain',entry.id) }, 'Explore elevation maps'),
         entry.id === 'moon' && el('button', { type: 'button', class: 'button', onclick: () => encyclopedia.open('science','moon-formation') }, 'Compare Moon formation theories'),
         story && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'story' }, onclick: () => navigate({ mode: 'story', id: story.id, step: 0 }) }, icon('book'), el('span', {}, story.name)),
         entry.id === 'earth' && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'ride' }, onclick: () => navigate({ mode: 'ride' }) }, icon('orbit'), el('span', {}, 'Ride Earth'))),
-      el('dl', { class: 'facts' }, content.facts.map((fact) => el('div', {}, el('dt', {}, fact.label), el('dd', {}, fact.value)))),
-      exhibit && el('details', { class: 'grownups' }, el('summary', {}, 'See a real mission image'), exhibit),
-      family.length > 0 && el('div', { class: 'family' }, el('h3', {}, 'Nearby'), el('div', { class: 'chips' }, family.map((item) => placeButton(item, 'chip', () => navigate({ mode: 'place', id: item.id }))))),
+      el('dl', { class: 'facts' }, content.facts.filter(fact => explorerStatFilter(entry, fact)).map((fact) => el('div', {}, el('dt', {}, fact.label), el('dd', {}, fact.value)))),
+      exhibit && el('details', { class: 'grownups' }, el('summary', {}, 'See an observation'), exhibit),
+      family.length > 0 && el('div', { class: 'family' }, el('h3', {}, 'Nearby'), el('div', { class: 'chips' }, family.map((item) => placeButton(item, 'chip', () => visitObject(item.id))))),
       little
         ? el('details', { class: 'grownups' }, el('summary', {}, 'For grown-ups'), history, sourceList(entry.sources), note)
         : [el('h3', {}, 'The story so far'), history, el('h3', {}, 'Sources'), sourceList(entry.sources), note]),
@@ -385,23 +385,19 @@ function setText(node, text) {
 
 // ---- Dialogs ---------------------------------------------------------------------------
 
+function visitObject(id, {focusPanel=true} = {}) {
+  const entry = getEntry(id);
+  if (!entry || entry.atlasOnly) return encyclopedia.openObject(id);
+  navigate({mode:'place',id},{focusPanel});
+}
+
 function openPlaces() {
-  const dialog = ui['places-dialog'];
-  const pick = (route) => {
-    dialog.close();
-    navigate(route, { focusPanel: true });
-  };
-  const section = (region) => el('section', { class: 'places' },
-    el('h3', {}, REGIONS[region].name),
-    groupsIn(region).map((group) => el('div', { class: `places__group${group.id === 'idea' ? ' places__group--idea' : ''}` },
-      el('h4', {}, group.name),
-      el('div', { class: 'cards' }, group.entries.map((entry) => placeButton(entry, 'card', () => pick({ mode: 'place', id: entry.id })))))));
-  const stories = el('section', { class: 'places' },
-    el('h3', {}, 'Stories'),
-    el('div', { class: 'cards' }, STORIES.map((story) => placeButton(story, 'card card--story', () => pick({ mode: 'story', id: story.id, step: 0 })))));
-  const sections = state.region === 'deep' ? [section('deep'), section('solar')] : [section('solar'), section('deep')];
-  dialog.replaceChildren(dialogHead(dialog, 'places-title', 'Where to next?'), el('div', { class: 'dialog__body' }, stories, ...sections));
-  dialog.showModal();
+  return renderPlaces({
+    dialog: ui['places-dialog'], region: state.region,
+    searchExtras: encyclopedia.searchExtras,
+    openArticle: (category,id) => encyclopedia.open(category,id),
+    navigate: route => route.mode === 'place' ? visitObject(route.id) : navigate(route,{focusPanel:true}),
+  });
 }
 
 function dialogHead(dialog, id, title) {
@@ -594,19 +590,17 @@ function start() {
   document.body.dataset.level = state.level;
   document.body.dataset.calm = String(state.calm);
 
-  for (const [id, name] of [['about-button', 'info'], ['zoom-in', 'plus'], ['zoom-out', 'minus'], ['reset', 'reset']]) ui[id].append(icon(name));
+  for (const [id, name] of [['zoom-in', 'plus'], ['zoom-out', 'minus'], ['reset', 'reset']]) ui[id].append(icon(name));
   ui['hero-ride'].append(icon('orbit'), el('span', {}, 'Ride Earth'));
   ui['tab-ride'].append(icon('orbit'), el('span', {}, 'Ride Earth'));
 
   const on = (id, action) => ui[id].addEventListener('click', action);
-  on('home', () => navigate({ mode: 'hero' }));
+  installAtlasMenu({ home: () => navigate({mode:'hero'}), encyclopedia: () => encyclopedia.open('planets'), places: openPlaces, about: openAbout });
   on('hero-ride', () => navigate({ mode: 'ride' }));
   on('hero-meet', () => navigate({ mode: 'place', id: 'earth' }));
   on('tab-solar', () => navigate({ mode: 'overview', region: 'solar' }));
   on('tab-deep', () => navigate({ mode: 'overview', region: 'deep' }));
   on('tab-ride', () => navigate({ mode: 'ride' }));
-  on('about-button', openAbout);
-  on('scale-note', openAbout);
   on('more', openPanel);
   on('pause', () => setPaused(!state.paused));
   on('speed', cycleSpeed);
@@ -644,7 +638,7 @@ function start() {
   // Handled here because a plain "#" link would be read as a destination route.
   $('.skip').addEventListener('click', (event) => {
     event.preventDefault();
-    document.getElementById('places-button').focus();
+    document.getElementById('atlas-toggle').focus();
   });
   const watcher = new ResizeObserver(syncInsets);
   for (const node of [ui.deck, ui.panel, ui.top, ui.hero, ui.ride]) watcher.observe(node);
@@ -654,15 +648,14 @@ function start() {
   loadView();
 }
 
-start();
-
 const encyclopedia = installEncyclopedia({
   getLevel: () => state.level,
   setLevel: level => { ui.level.value = level; ui.level.dispatchEvent(new Event("change")); },
-  visit: id => navigate({mode:'place',id},{focusPanel:true}),
+  visit: visitObject,
   visitStory: id => navigate({mode:'story',id,step:0},{focusPanel:true}),
 });
 for (const element of document.querySelectorAll('[data-encyclopedia]')) {
   element.addEventListener('click', () => encyclopedia.open(element.dataset.encyclopedia));
 }
+start();
 encyclopedia.readLocation();

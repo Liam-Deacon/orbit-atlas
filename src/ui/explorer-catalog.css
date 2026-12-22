@@ -1,0 +1,11 @@
+.type-spectrum { margin: 1.25rem 0; }
+.type-spectrum__row { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .35rem; }
+.type-spectrum__row span { min-width: 0; display: grid; place-items: center; border-radius: .4rem; padding: .55rem 0; background: var(--star-tint); color: #10152a; font-weight: 800; }
+.type-spectrum figcaption { margin-top: .45rem; font-size: .85rem; }
+.type-cards { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.6rem; }
+.type-cards button { min-width:0; display:grid; gap:.35rem; text-align:left; padding:.8rem; color:inherit; background:#17233d; border:1px solid #597198; border-radius:.65rem; font:inherit; cursor:pointer; }
+.type-cards button:hover { background:#253958; }
+.type-cards button span { font-size:.86rem; }
+.type-life { margin: 1rem 0 1.25rem; }
+.type-life__drawing svg { width:100%; height:auto; display:block; max-width: 39rem; }
+.type-life figcaption { margin-top:.55rem; max-width: 63ch; font-size:.87rem; }
