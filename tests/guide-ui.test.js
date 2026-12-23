@@ -5,13 +5,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as nodeModule from 'node:module';
 import { test } from 'node:test';
-import { buildGuideContent } from '../src/data/guide-index.js';
+import { buildGuideContent, defaultArticles, defaultCategory } from '../src/data/guide-index.js';
 import { createOnDeviceModel } from '../src/lib/guide-model.js';
 import { textAt } from '../src/lib/guide-search.js';
 import { MAX_TURNS, installGuide, revealSection } from '../src/ui/guide.js';
+import { createGuideResearch } from '../src/lib/guide-research.js';
+import { createGuideVoice } from '../src/ui/guide-voice.js';
+import { fakeFetch, fakeView, fakeVoice, reply as httpReply } from './guide-fakes.js';
 import { button, installPage, link, settle, text } from './helpers/mini-dom.js';
 
-function setUp({ level = 'junior', touch = false, api, narrator = null } = {}) {
+function setUp({ level = 'junior', touch = false, api, narrator = null, ...extras } = {}) {
   const page = installPage({ touch });
   const calls = [];
   const state = { level };
@@ -25,6 +28,7 @@ function setUp({ level = 'junior', touch = false, api, narrator = null } = {}) {
     resumeView: () => calls.push(['resume']),
     narrator,
     model: createOnDeviceModel({ api, timeoutMs: 1000 }),
+    ...extras,
   });
   const dialog = page.querySelector('.guide');
   const turns = () => dialog.querySelectorAll('.guide__turn');
@@ -60,8 +64,8 @@ test('a question shows quotes, exact links and the sources each quote cites', ()
   guide.open();
   assert.equal(dialog.open, true);
   const turn = ask('How far is Mars from the Sun?');
-  assert.equal(text(turn.querySelector('blockquote')), '1.52 AU');
-  assert.match(text(turn.querySelector('.guide__where')), /^\[1\] Mars › Fast facts/);
+  assert.equal(text(turn.querySelector('blockquote')), '228 million km (1.52 AU)');
+  assert.match(text(turn.querySelector('.guide__where')), /^\[1\] Mars › Distance from the Sun/);
   const sources = turn.querySelector('.guide__sources');
   assert.match(text(sources), /atlas’s own words/);
   for (const source of sources.querySelectorAll('li')) {
@@ -70,12 +74,13 @@ test('a question shows quotes, exact links and the sources each quote cites', ()
     assert.equal(anchor.getAttribute('rel'), 'noopener noreferrer');
     assert.match(text(source.querySelector('small')), /cited for \[1\]/);
   }
-  const page = link(turn, 'Mars › Fast facts');
-  assert.equal(page.getAttribute('href'), '#encyclopedia/planets/mars');
+  // The link goes to the page that prints this number at every reading level.
+  const page = link(turn, 'Mars › Distance from the Sun');
+  assert.equal(page.getAttribute('href'), '#encyclopedia/compare/distance.mars');
   assert.equal(page.click({ metaKey: true }).defaultPrevented, false, 'open in a new tab still works');
   assert.deepEqual(calls, []);
   assert.equal(page.click().defaultPrevented, true);
-  assert.deepEqual(calls, [['article', 'planets', 'mars']]);
+  assert.deepEqual(calls, [['article', 'compare', 'distance.mars']]);
   assert.equal(dialog.open, false);
 });
 
@@ -114,7 +119,7 @@ test('questions are shown as text, and no code path builds markup or keeps a rec
   assert.match(text(turn.querySelector('.guide__question')), /<img src=x onerror=alert\(1\)> \*\*Mars\*\*/);
   const input = dialog.querySelector('#guide-question');
   assert.deepEqual(['autocomplete', 'spellcheck', 'maxlength'].map((name) => input.getAttribute(name)), ['off', 'false', '300']);
-  for (const file of ['src/ui/guide.js', 'src/lib/guide-model.js', 'src/lib/guide-search.js', 'src/data/guide-index.js']) {
+  for (const file of ['src/ui/guide.js', 'src/lib/guide-model.js', 'src/lib/guide-search.js', 'src/data/guide-index.js', 'src/data/guide-collectors.js']) {
     assert.doesNotMatch(await readFile(file, 'utf8'), /innerHTML|insertAdjacent|outerHTML|localStorage|sessionStorage|indexedDB|\bfetch\(|SpeechRecognition|getUserMedia|WebSocket|sendBeacon/, file);
   }
 });
@@ -246,6 +251,189 @@ test('the youngest mode never offers AI summaries', async () => {
   assert.match(text(dialog.querySelector('.guide__model')), /off in the ages 5–7 mode/);
 });
 
+test('nothing about the AI model is loaded or checked until the window opens in a mode that offers it', async () => {
+  const loads = [];
+  const checks = [];
+  const loadModel = async () => { loads.push('load'); return { check: async () => { checks.push('check'); return 'unavailable'; } }; };
+  const { guide, dialog, state } = setUp({ level: 'little', model: null, loadModel });
+  await settle();
+  assert.deepEqual([loads.length, checks.length], [0, 0], 'the page starting is not a reason to load it');
+  guide.open();
+  await settle();
+  assert.deepEqual([loads.length, checks.length], [0, 0], 'nor is the mode that never offers summaries');
+  assert.match(text(dialog.querySelector('.guide__model')), /off in the ages 5–7 mode/);
+  state.level = 'junior';
+  guide.levelChanged();
+  await settle();
+  guide.close();
+  guide.open();
+  await settle();
+  assert.deepEqual([loads.length, checks.length], [1, 1], 'one load and one check, however often it opens');
+});
+
+test('if the summary code cannot be loaded, sourced answers carry on', async () => {
+  const { guide, dialog, ask } = setUp({ model: null, loadModel: async () => { throw new Error('offline'); } });
+  guide.open();
+  await settle();
+  assert.match(text(dialog.querySelector('.guide__model')), /no built-in language model/);
+  const turn = ask('Tell me about Mars');
+  assert.ok(turn.querySelector('blockquote'));
+  assert.ok(turn.querySelector('.guide__sources').querySelector('a'));
+  assert.equal(button(turn, 'Summarize with on-device AI'), undefined);
+});
+
+// ---- Outside search
+
+const change = (node, values) => { Object.assign(node, values); node.dispatchEvent(new Event('change')); };
+function searchSetUp(options = {}) {
+  const fetch = fakeFetch({
+    'images-api.nasa.gov': () => httpReply({ collection: { items: [{ data: [{ nasa_id: 'PIA1', title: 'Pizza in orbit', description: 'Astronauts made pizza.' }] }] } }),
+    'en.wikipedia.org': () => httpReply({ query: { pages: [{ index: 1, title: 'Pizza', extract: 'Pizza is a dish.' }] } }),
+    'api.crossref.org': () => httpReply({ message: { items: [] } }),
+  });
+  const all = setUp({ research: createGuideResearch({ fetch }), ...options });
+  const outside = all.dialog.querySelector('.guide__outside');
+  const [words, auto] = outside.querySelectorAll('input');
+  return { ...all, fetch, outside, words, auto, privacy: () => text(all.dialog.querySelector('#guide-privacy')) };
+}
+
+test('a miss offers an outside search, but only a person can start one', async () => {
+  const { guide, ask, fetch, outside, words, privacy } = searchSetUp();
+  guide.open();
+  assert.equal(outside.open, false);
+  assert.match(privacy(), /not saved, and nothing is sent unless you search outside the atlas/);
+  ask('Tell me about Mars');
+  assert.equal(outside.open, false, 'an answered question does not push the search');
+  const turn = ask('What is the best pizza topping?');
+  await settle();
+  assert.deepEqual([outside.open, words.value], [true, 'best pizza topping']);
+  assert.equal(fetch.calls.length, 0);
+  button(outside, 'Search').click();
+  await settle();
+  assert.deepEqual(fetch.calls.map(({ url }) => url.hostname), ['images-api.nasa.gov', 'en.wikipedia.org']);
+  assert.match(text(outside), /Pizza in orbit/);
+  assert.match(text(outside), /Secondary source · Wikipedia/);
+  assert.equal(turn.querySelector('blockquote'), null, 'what a search finds is never shown as an answer from the atlas');
+});
+
+test('automatic search needs its switch, says where words go, and runs only when nothing was found', async () => {
+  const { guide, dialog, ask, fetch, auto, privacy, state } = searchSetUp();
+  guide.open();
+  change(auto, { checked: true });
+  assert.match(privacy(), /Automatic search is on, so if the atlas has no answer, words from your question go to NASA Image and Video Library and Wikipedia\./);
+  assert.doesNotMatch(privacy(), /nothing is sent/);
+  assert.ok(dialog.querySelector('#guide-privacy').classList.contains('guide__sends'), 'the style sheet then keeps this line on small screens');
+  assert.equal(fetch.calls.length, 0, 'switching it on sends nothing');
+  for (const question of ['Tell me about Mars', 'How far is Mars from Earth?', 'hello', 'my name is Sam and I live in Leeds']) {
+    ask(question);
+    await settle();
+    assert.equal(fetch.calls.length, 0, question);
+  }
+  ask('What is the best pizza topping?');
+  await settle();
+  assert.equal(fetch.calls.length, 2);
+  state.level = 'science';
+  guide.levelChanged();
+  await settle();
+  assert.equal(fetch.calls.length, 2, 'changing the reading mode is not a new question');
+  assert.match(privacy(), /and Crossref|Crossref and/);
+  change(auto, { checked: false });
+  assert.match(privacy(), /nothing is sent/);
+  assert.equal(dialog.open, true);
+});
+
+test('closing, clearing or asking again stops an outside search', async () => {
+  const signals = [];
+  const stuck = (_, { signal }) => { signals.push(signal); return new Promise(() => {}); };
+  const { guide, dialog, ask } = setUp({ research: createGuideResearch({ fetch: stuck }) });
+  const outside = dialog.querySelector('.guide__outside');
+  const stops = { close: () => guide.close(), clear: () => button(dialog, 'Clear').click(), ask: () => ask('Tell me about Mars') };
+  for (const [name, stop] of Object.entries(stops)) {
+    signals.length = 0;
+    guide.open();
+    ask('What is the best pizza topping?');
+    button(outside, 'Search').click();
+    await settle();
+    assert.equal(signals.length, 2, name);
+    stop();
+    await settle();
+    assert.ok(signals.every((signal) => signal.aborted), name);
+  }
+});
+
+test('the youngest mode does not open the outside search by itself', () => {
+  const { guide, ask, outside } = searchSetUp({ level: 'little' });
+  guide.open();
+  ask('What is the best pizza topping?');
+  assert.equal(outside.open, false);
+});
+
+// ---- The reading voice
+
+test('a reply is read only when asked, and stops on close, on a new question and when it is cleared', async () => {
+  const view = fakeView([fakeVoice('Calm')]);
+  const voice = createGuideVoice({ view });
+  const { guide, dialog, ask } = setUp({ voice });
+  guide.open();
+  ask('Tell me about Venus');
+  assert.equal(voice.state.speaking, false);
+  const stops = { close: () => guide.close(), clear: () => button(dialog, 'Clear').click(), ask: () => ask('Tell me about Venus') };
+  for (const [name, stop] of Object.entries(stops)) {
+    guide.open();
+    const turn = ask('Tell me about Mars');
+    button(turn, 'Listen').click();
+    assert.match(view.speechSynthesis.queue.map((part) => part.text).join(' '), /Mars/);
+    assert.ok(button(turn, 'Stop'), name);
+    stop();
+    await settle();
+    assert.deepEqual([voice.state.speaking, view.speechSynthesis.queue.length], [false, 0], name);
+  }
+});
+
+test('automatic reading is a switch, and its reply can be stopped from the reply', () => {
+  const view = fakeView([fakeVoice('Calm')]);
+  const voice = createGuideVoice({ view });
+  const { guide, dialog, ask } = setUp({ voice });
+  guide.open();
+  const auto = dialog.querySelector('.guide__voice').querySelectorAll('input').find((node) => node.getAttribute('type') === 'checkbox');
+  change(auto, { checked: true });
+  const turn = ask('Tell me about Mars');
+  assert.equal(voice.state.speaking, true);
+  button(turn, 'Stop').click();
+  assert.equal(voice.state.speaking, false);
+});
+
+test('an online voice says nothing until it is chosen, and the window then says where words go', () => {
+  const view = fakeView([fakeVoice('Cloud', { local: false })]);
+  const voice = createGuideVoice({ view });
+  const { page, guide, dialog, ask } = setUp({ voice });
+  const fold = dialog.querySelector('.guide__voice');
+  const privacy = () => text(dialog.querySelector('#guide-privacy'));
+  guide.open();
+  assert.match(privacy(), /not saved or sent/);
+  voice.setAutoRead(true);
+  const turn = ask('Tell me about Mars');
+  assert.equal(view.speechSynthesis.queue.length, 0, 'automatic reading waits for the choice too');
+  button(turn, 'Listen').click();
+  assert.equal(view.speechSynthesis.queue.length, 0);
+  assert.equal(fold.open, true);
+  assert.equal(text(page.activeElement), 'Use this voice anyway');
+  assert.match(text(fold), /The words it reads are sent there/);
+  page.activeElement.click();
+  assert.match(privacy(), /The voice you chose sends the words it reads to an online speech service\./);
+  assert.doesNotMatch(privacy(), /or sent/);
+  button(turn, 'Listen').click();
+  assert.ok(view.speechSynthesis.queue.length > 0);
+});
+
+test('a warning that must be said is shown in every reading mode', () => {
+  for (const level of ['little', 'junior', 'teen', 'science']) {
+    const { guide, ask } = setUp({ level });
+    guide.open();
+    assert.match(text(ask('How hot is Venus?').querySelector('.guide__note')), /Rocky planets are measured at the ground/, level);
+  }
+});
+
 test('the page has the menu entry the controller expects', async () => {
   const [html, main, shell] = await Promise.all(['index.html', 'src/main.js', 'src/ui/atlas-shell.js'].map((file) => readFile(file, 'utf8')));
   assert.match(html, /id="atlas-ask"/);
@@ -288,11 +476,16 @@ test('the real controller connects the menu, answers, articles and places', real
   assert.equal(dialog.open, true);
   assert.equal(page.getElementById('atlas-menu').hidden, true);
 
-  link(ask('How long is a year on Mars?'), 'Mars › Fast facts').click();
+  link(ask('How long is a year on Mars?'), 'Mars › Length of a year').click();
+  await settle();
+  assert.deepEqual([dialog.open, library.open, location.hash], [false, true, '#encyclopedia/compare/year.mars']);
+  assert.equal(text(page.activeElement), 'Mars: 1.9 Earth years');
+  button(library, 'Ask the Atlas').click();
+  assert.match(text(dialog.querySelector('.guide__subject')), /“It” means Mars/, 'a ranking opened at Mars is about Mars');
+
+  link(ask('Tell me about Mars'), 'Mars').click();
   await settle();
   assert.deepEqual([dialog.open, library.open, location.hash], [false, true, '#encyclopedia/planets/mars']);
-  assert.equal(text(page.activeElement), 'Year');
-
   button(library, 'Ask the Atlas').click();
   assert.equal(dialog.open, true);
   assert.match(text(dialog.querySelector('.guide__subject')), /“It” means Mars/);
@@ -313,6 +506,11 @@ test('the real controller connects the menu, answers, articles and places', real
   assert.equal(page.body.dataset.mode, 'story');
   assert.match(location.hash, /^#story\/sun-future\/\d$/);
   assert.equal(dialog.open, false);
+});
+
+test('without a page, the guide files every article where the encyclopedia does', realPages, async () => {
+  const { categoryFor } = await import('../src/ui/encyclopedia-compact.js');
+  for (const item of Object.values(defaultArticles())) assert.equal(defaultCategory(item), categoryFor(item), item.id);
 });
 
 test('every "exact section" link lands on that section of the real encyclopedia page', realPages, async () => {

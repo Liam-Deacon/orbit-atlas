@@ -6,8 +6,10 @@
 import { LEVELS, routeToHash } from '../data/catalog.js';
 import { buildGuideContent, labFor } from '../data/guide-index.js';
 import { MAX_QUESTION, answerQuestion, contextFor, createGuide, nextQuestions, sourceKind, topicOnPage } from '../lib/guide-search.js';
-import { createOnDeviceModel } from '../lib/guide-model.js';
+import { describeResearch } from '../lib/guide-research.js';
 import { el, icon } from './dom.js';
+import { createResearchPanel } from './guide-research-panel.js';
+import { createListenButton, createVoiceControls } from './guide-voice.js';
 
 export const MAX_TURNS = 12;
 const EXAMPLES = {
@@ -69,16 +71,24 @@ const external = ({ title, url }) => el('a', { href: url, target: '_blank', rel:
 /**
  * `openArticle(category, id)`, `openPlace(id)` and `openStory(id, step)` go to a page
  * and return the element that shows it. `articles` is the encyclopedia's live table.
+ *
+ * Three extras are optional, and the guide works in full without them:
+ * `voice`      from createGuideVoice(). Reads a reply when asked. Replaces `narrator` here.
+ * `research`   from createGuideResearch(). Adds a search outside the atlas, off until used.
+ * `loadModel`  loads the code for on-device summaries. It runs when the window first opens
+ *              in a mode that offers them, never at startup, and downloads no model.
  */
 export function installGuide({
   getLevel, setLevel, openArticle, openPlace, openStory, articles, categoryFor, collectors,
-  narrator = null, suspendView = () => {}, resumeView = () => {}, model = createOnDeviceModel(),
+  narrator = null, voice = null, research = null, suspendView = () => {}, resumeView = () => {}, model = null,
+  loadModel = async () => (await import('../lib/guide-model.js')).createOnDeviceModel(),
 }) {
   let guide = null;
   let turns = [];
   let context = null;
   let suggestFor = null;
   let modelState = null;
+  let modelCheck = null;
   let download = null;
   let job = null;
   let speaking = null;
@@ -101,8 +111,32 @@ export function installGuide({
       el('button', { type: 'button', class: 'round round--small', 'aria-label': 'Close Ask the Atlas', onclick: () => close() }, icon('close'))));
   const intro = el('div', { class: 'guide__intro' });
   const answers = el('div', { class: 'guide__answers' });
-  const log = el('div', { class: 'dialog__body guide__log', role: 'region', 'aria-label': 'Conversation', tabindex: '0' }, intro, answers);
   const status = el('p', { class: 'sr', role: 'status' });
+  const privacy = el('p', { class: 'guide__small', id: 'guide-privacy' });
+
+  // Outside search and the reading voice stay folded away until someone wants them.
+  const panel = research && createResearchPanel({ research, getLevel, onAutomatic: drawPrivacy, onResult: (result) => voice?.readReply(describeResearch(result)) });
+  const outside = panel && el('details', { class: 'grownups guide__outside' }, el('summary', {}, 'Search outside the atlas (optional)'), panel.element);
+  const voiceControls = voice && createVoiceControls(voice);
+  const voiceFold = voice && el('details', { class: 'grownups guide__voice' }, el('summary', {}, 'Reading voice'), voiceControls.element);
+  const log = el('div', { class: 'dialog__body guide__log', role: 'region', 'aria-label': 'Conversation', tabindex: '0' }, intro, answers, outside, voiceFold);
+
+  /** Says what leaves the device, and changes as soon as that does. */
+  function drawPrivacy() {
+    const reader = voice?.state;
+    const online = Boolean(reader?.available) && !reader.needsChoice && reader.place !== 'device';
+    privacy.classList.toggle('guide__sends', Boolean(panel?.automatic || online)); // Then small screens keep it in view.
+    privacy.textContent = [
+      panel?.automatic
+        ? `Looked up on this device first. Automatic search is on, so if the atlas has no answer, words from your question go to ${panel.destinations}.`
+        : 'Looked up on this device.',
+      online && `The voice you chose ${reader.place === 'remote' ? 'sends' : 'may send'} the words it reads to an online speech service.`,
+      panel?.automatic || online ? 'Your questions are not saved.' : `Your questions are not saved${panel ? ', and nothing is sent unless you search outside the atlas' : ' or sent'}.`,
+    ].filter(Boolean).join(' ');
+  }
+  drawPrivacy();
+  voice?.watch(drawPrivacy);
+
   const subject = el('div', { class: 'guide__subject', hidden: true });
   const input = el('input', {
     id: 'guide-question', type: 'text', maxlength: MAX_QUESTION, autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send',
@@ -110,7 +144,7 @@ export function installGuide({
   });
   const form = el('form', { class: 'guide__form', onsubmit: submit }, subject,
     el('div', { class: 'guide__row' }, el('label', { class: 'sr', for: input.id }, 'Your question'), input, el('button', { type: 'submit', class: 'button button--amber' }, 'Ask')),
-    el('p', { class: 'guide__small', id: 'guide-privacy' }, 'Looked up on this device. Your questions are not saved or sent.'));
+    privacy);
   const dialog = el('dialog', { class: 'dialog guide', 'aria-labelledby': title.id }, head, log, form, status);
   document.body.append(dialog);
 
@@ -148,7 +182,7 @@ export function installGuide({
       where && el('p', { class: 'guide__small' }, where),
       passage.status && el('p', { class: `evidence evidence--${passage.status.id}` }, el('b', {}, passage.status.label), !plain && passage.status.text && el('span', {}, passage.status.text)),
       !plain && passage.method && el('p', { class: 'guide__small' }, `How this is known: ${passage.method}`),
-      !plain && passage.note && el('p', { class: 'guide__small' }, passage.note));
+      (!plain || passage.mustSay) && passage.note && el('p', { class: 'guide__small guide__note' }, passage.note));
   }
 
   /** Citations are copied from the pages quoted, and say which quote each one belongs to. */
@@ -171,7 +205,9 @@ export function installGuide({
     const { answer } = turn;
     turn.heading = el('h3', { class: 'guide__question', tabindex: '-1' }, el('span', { class: 'sr' }, 'You asked: '), answer.question);
     turn.passages = answer.passages.map((passage, i) => passageNode(answer, passage, i + 1));
-    turn.listen = narrator && answer.passages.length > 0 && el('button', { type: 'button', class: 'button button--quiet', onclick: () => listen(turn) });
+    turn.voice?.destroy();
+    turn.voice = voice && answer.passages.length > 0 ? createListenButton(voice, () => spoken(answer), { onNeedsChoice: chooseVoice }) : null;
+    turn.listen = !voice && narrator && answer.passages.length > 0 && el('button', { type: 'button', class: 'button button--quiet', onclick: () => listen(turn) });
     turn.summary = el('div', { class: 'guide__summary' });
     const followUps = answer.followUps.map((question) => chip(question, () => ask(question, { from: answer.context })));
     const related = answer.related.map((item) => el('li', {}, pageLink(item.route, item.name), el('small', {}, item.kind)));
@@ -184,7 +220,7 @@ export function installGuide({
       answer.hypothetical && el('p', { class: 'idea' }, el('b', {}, 'Just an idea.'), ' Not proven, and not a real place to visit.'),
       turn.passages.length > 0 && el('ol', { class: 'guide__passages' }, turn.passages),
       answer.sources.length > 0 && sourcesNode(answer),
-      el('div', { class: 'guide__actions' }, turn.listen, answer.objects.map(({ id, name }) => chip(`Fly to ${name}`, () => go({ view: 'place', id })))),
+      el('div', { class: 'guide__actions' }, turn.voice?.element, turn.listen, answer.objects.map(({ id, name }) => chip(`Fly to ${name}`, () => go({ view: 'place', id })))),
       turn.summary,
       chips(`Ask more about ${answer.subject?.name}`, followUps),
       related.length > 0 && el('details', { class: 'grownups', open: answer.kind !== 'answer' },
@@ -210,9 +246,9 @@ export function installGuide({
     }
     stopWork();
     const answer = answerQuestion(ready(), question, { level: getLevel(), context: from, wide });
-    const turn = { id: turnCount += 1, from, wide, answer, node: null, ai: null };
+    const turn = { id: turnCount += 1, from, wide, answer, node: null, ai: null, voice: null };
     turns.push(turn);
-    while (turns.length > MAX_TURNS) turns.shift().node.remove();
+    while (turns.length > MAX_TURNS) drop(turns.shift());
     context = answer.context;
     suggestFor = null;
     drawTurn(turn);
@@ -223,6 +259,26 @@ export function installGuide({
     else turn.heading.focus({ preventScroll: true });
     turn.node.scrollIntoView({ block: 'start' });
     announce(answer);
+    offerOutside(answer);
+    voice?.readReply(spoken(answer), { owner: turn.voice?.owner }); // Silent unless "Read replies aloud" is on.
+  }
+
+  function drop(turn) {
+    turn.voice?.destroy();
+    turn.node.remove();
+  }
+
+  /**
+   * Only a plain "not in the atlas" may search by itself, and only if a person switched that
+   * on, because that is what the switch says. After an answer the words are just filled in.
+   */
+  function offerOutside(answer, { search = true } = {}) {
+    if (!panel) return;
+    const missing = answer.kind === 'none';
+    if (missing && search) panel.offer(answer.question);
+    else panel.suggest(['help', 'clarify'].includes(answer.kind) ? '' : answer.question);
+    // The youngest readers are not steered towards other websites, unless a search was switched on.
+    if (missing && (!quotesOnly() || panel.automatic)) outside.open = true;
   }
 
   const announce = (answer) => say([answer.message, answer.passages[0] && [answer.passages[0].lead, answer.passages[0].quote].filter(Boolean).join(': ')].filter(Boolean).join(' '));
@@ -236,6 +292,7 @@ export function installGuide({
     context = turn.answer.context;
     drawTurn(turn);
     announce(turn.answer);
+    offerOutside(turn.answer, { search: false }); // Changing the reading mode is not a new question.
   }
 
   function drawSubject() {
@@ -263,10 +320,13 @@ export function installGuide({
 
   function reset() {
     stopWork();
+    turns.forEach(drop);
     turns = [];
     context = null;
     suggestFor = null;
     answers.replaceChildren();
+    panel?.suggest('');
+    if (outside) outside.open = false;
     input.value = '';
     drawIntro();
     drawSubject();
@@ -276,14 +336,23 @@ export function installGuide({
     else input.focus();
   }
 
-  // ---- Read aloud, only when asked and only with on-device voices
+  // ---- Read aloud, only when asked. An online voice also has to be chosen first.
+
+  /** What is read out: the atlas's own words, never an AI summary. */
+  const spoken = (answer) => [answer.message, ...answer.passages.map((passage) => [passage.lead, passage.quote].filter(Boolean).join('. '))].join(' ');
+
+  function chooseVoice() {
+    voiceFold.open = true;
+    voiceControls.focus();
+    say(`${voice.state.notice} Choose the voice first if that is all right.`);
+  }
 
   function listen(turn) {
     if (speaking === turn) {
       narrator.stop();
       return;
     }
-    narrator.speak([turn.answer.message, ...turn.answer.passages.map((passage) => [passage.lead, passage.quote].filter(Boolean).join('. '))].join(' '));
+    narrator.speak(spoken(turn.answer));
     speaking = turn;
     narratorChanged();
   }
@@ -305,8 +374,21 @@ export function installGuide({
     turns.forEach(drawSummary);
   }
 
+  /** Loads the summary code and asks the browser what it has. Downloads nothing. */
+  function checkModel() {
+    if (modelState !== null || modelCheck || quotesOnly()) return;
+    modelCheck = (async () => {
+      try {
+        model ??= await loadModel();
+        setModel(await model.check());
+      } catch {
+        setModel('unsupported'); // Quotes and sources do not depend on it.
+      }
+    })();
+  }
+
   function modelPanel() {
-    if (!modelState) return null;
+    if (!modelState && !quotesOnly()) return null;
     const about = {
       unsupported: 'This browser has no built-in language model for the atlas to use. Answers are quotes from the atlas, which is the most reliable part anyway.',
       downloadable: 'Your browser can add its own language model to write short summaries of the quotes. It runs on this device. The browser downloads it from its maker, not from the atlas. It can be several gigabytes, and other sites may use it too.',
@@ -410,9 +492,11 @@ export function installGuide({
     say(ai.state === 'done' ? `AI-generated summary. It can be wrong. ${ai.sentences.map(({ text }) => text).join(' ')}` : ai.message);
   }
 
-  /** Stops a summary, and any reading aloud this window started. */
+  /** Stops a summary, an outside search, and any reading aloud this window started. */
   function stopWork() {
     job?.abort();
+    panel?.cancel();
+    voice?.stop();
     if (speaking) narrator.stop();
   }
 
@@ -447,7 +531,7 @@ export function installGuide({
     }
     if (touch()) title.focus();
     else input.focus();
-    if (modelState === null) model.check().then(setModel);
+    checkModel();
   }
 
   function close() {
@@ -468,9 +552,12 @@ export function installGuide({
     narratorChanged,
     levelChanged() {
       mode.value = getLevel();
+      panel?.levelChanged();
+      drawPrivacy();
       if (!dialog.open) return;
       drawIntro();
       refreshLast();
+      checkModel();
     },
   };
 }

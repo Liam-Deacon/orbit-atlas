@@ -20,8 +20,12 @@ import { renderExplorerDetails, explorerStatFilter } from './ui/explorer-details
 import { TERRAIN } from './data/terrain.js';
 import { keepPlainFact } from './data/planet-metrics.js';
 import { renderMetricTiles, renderPuzzleLinks } from './ui/planet-compare.js';
+import { createGuideResearch } from './lib/guide-research.js';
 import { installGuide } from './ui/guide.js';
+import { createGuideVoice } from './ui/guide-voice.js';
 import './ui/guide.css';
+import './ui/guide-extras.css';
+import { RELEASE } from './data/release.js';
 
 const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const sheetQuery = window.matchMedia('(max-width: 820px) and (orientation: portrait)');
@@ -52,11 +56,14 @@ let lastHud = 0;
 let guide = null;
 
 const music = installAmbientMusic(document.getElementById('atlas-menu'));
+const guideVoice = createGuideVoice(); // The guide's own voice. It shares the browser's speech queue.
+const duckMusic = () => music.setDucked(narrator.speaking || guideVoice.state.speaking);
 const narrator = createNarrator(() => {
   updateListenButton();
-  music.setDucked(narrator.speaking);
+  duckMusic();
   guide?.narratorChanged();
 });
+guideVoice.watch(duckMusic);
 
 // ---- Routes ------------------------------------------------------------------
 
@@ -88,7 +95,8 @@ function describeRoute(route) {
 
 function navigate(route, { push = true, focusPanel = false } = {}) {
   narrator.stop();
-  guide?.close();
+  guideVoice.stop();
+  guide?.close(); // Also stops a summary or an outside search.
   const hash = routeToHash(route);
   if (push && hash !== routeToHash(state.route)) {
     window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
@@ -332,6 +340,7 @@ function toggleListen() {
     narrator.stop();
     return;
   }
+  guideVoice.stop();
   const { route } = state;
   if (route.mode === 'place') {
     const entry = getEntry(route.id);
@@ -432,6 +441,13 @@ function openAbout() {
   dialog.replaceChildren(
     dialogHead(dialog, 'about-title', 'About Orbit Atlas'),
     el('div', { class: 'dialog__body prose' },
+      el('h3', {}, 'Release information'),
+      el('p', {}, `Orbit Atlas ${RELEASE.version} · ${RELEASE.name}`),
+      el('p', { class: 'fine' }, `Edition date: ${RELEASE.date}`),
+      el('details', {}, el('summary', {}, 'What’s new'), el('ul', {}, ...RELEASE.changes.map(change => el('li', {}, change)))),
+      el('p', {}, el('a', { href: RELEASE.repository, target: '_blank', rel: 'noopener noreferrer' }, 'Source code and release history')),
+      el('h3', {}, 'Explore your way'),
+      el('p', {}, 'The atlas and sourced guide work without downloading a language model. Optional AI is off until you choose it. Model downloads can be large; use Wi-Fi and check your available storage.'),
       el('label', { class: 'switch' }, calm, el('span', {}, el('b', {}, 'Calm motion'), el('small', {}, 'Starts paused and skips the flying.'))),
       el('h3', {}, 'What is real, and what is drawn'),
       el('ul', {},
@@ -451,7 +467,12 @@ function openAbout() {
         row('E, R, H', 'Ride Earth, reset the view, home')),
       el('p', { class: 'fine' }, 'Keys work when the 3D view is selected.'),
       el('h3', {}, 'Privacy and credits'),
-      el('p', {}, 'No accounts, cookies, ads or tracking. Nothing you do here is saved or sent. Read-aloud uses only voices your browser says are on this device.'),
+      el('p', {}, 'No accounts, cookies, ads or tracking. Nothing you do here is saved, and nothing is sent unless you choose one of these in Ask the Atlas:'),
+      el('ul', {},
+        el('li', {}, 'Searching outside the atlas sends your search words to NASA’s image library and Wikipedia, and to Crossref in Science mode. It happens when you press Search, or by itself if you switch that on. Like any website, they can see your internet address.'),
+        el('li', {}, 'An online reading voice may send the words it reads to a speech service. The atlas uses a voice on this device if there is one, and says so if there is not. Listen in other parts of the atlas uses only voices your browser says are on this device.'),
+        el('li', {}, 'A model for AI summaries is downloaded by your browser from its maker. The summaries are written on this device.')),
+      el('p', {}, 'Links to sources open other websites, which have their own rules.'),
       el('p', {}, 'Sources and image credits are linked throughout the atlas. Orbit Atlas is not made or endorsed by NASA. The 3D view uses Three.js.')));
   dialog.showModal();
 }
@@ -686,7 +707,8 @@ const encyclopedia = installEncyclopedia({
 guide = installGuide({
   articles: encyclopedia.articles,
   categoryFor,
-  narrator,
+  voice: guideVoice,
+  research: createGuideResearch({ fetch: window.fetch }), // Sends nothing until a person asks it to.
   getLevel: () => state.level,
   setLevel: (level) => { setLevel(level); encyclopedia.readLocation(); }, // An article may be open underneath.
   openArticle: (category, id) => { encyclopedia.open(category, id); return encyclopedia.body; },

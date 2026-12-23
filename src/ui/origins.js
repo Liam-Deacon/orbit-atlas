@@ -5,7 +5,7 @@ import { el, icon } from './dom.js';
 import { readingTier } from '../data/catalog.js';
 import { EVIDENCE } from '../data/stories.js';
 import { ORIGINS_CHAPTERS, ORIGINS_INTRO, CHAPTER_FOR, getChapter } from '../data/origins.js';
-import { EXOTIC_SOURCES, KNOWN_WORLDS, NEBULA_TYPES, SYSTEM_NOTES, SYSTEM_THEMES, systemEntries } from '../data/exotic-catalog.js';
+import { EXOTIC_SOURCES, KNOWN_WORLDS, NEBULAE_INTRO, NEBULA_TYPES, SYSTEMS_INTRO, SYSTEM_NOTES, SYSTEM_THEMES, systemEntries } from '../data/exotic-catalog.js';
 import { LAB_GALAXIES, RULERS, cosmicYearText, expansionFrame, rulerPosition, sizeStrip, systemFrame } from '../lib/cosmos.js';
 import { ORIGINS_SCENES, EXOTIC_NEBULA_SCENES, SIZE_VIEW, expansionScene, sizeScene, systemScene } from '../art/origins-scenes.js';
 import { NEBULA_SCENES } from '../art/sky-scenes.js';
@@ -180,8 +180,8 @@ export function chapterButton(id, open) {
 
 export function renderNebulae(parent, { level, open, find }) {
   parent.append(
-    el('p', { class: 'atlas-strapline' }, 'CLOUDS OF GAS AND DUST'), el('h3', {}, 'Nebulae'),
-    el('p', {}, level === 'little' ? 'Nebulae are clouds in space. Some make new stars. Others are left behind when stars die.' : 'A nebula is a cloud of gas and dust. The word covers very different things: some clouds are making stars, and others are what is left of them. Here is how astronomers tell them apart.'),
+    el('p', { class: 'atlas-strapline' }, 'CLOUDS OF GAS AND DUST'), el('h3', {}, NEBULAE_INTRO.title),
+    el('p', {}, level === 'little' ? NEBULAE_INTRO.little : NEBULAE_INTRO.more),
     ...NEBULA_TYPES.map((type) => el('section', { class: 'origins-type' },
       el('h4', {}, type.name), el('p', {}, type.what),
       level !== 'little' && el('p', { class: 'observe-caption' }, el('strong', {}, 'The clue: '), type.clue),
@@ -211,8 +211,8 @@ export function renderSystems(parent, { level, open, find }) {
   draw();
   const notes = el('dl', { class: 'origins-notes' }, SYSTEM_NOTES.map(({ title, text }) => el('div', {}, el('dt', {}, title), el('dd', {}, text))));
   parent.append(
-    el('p', { class: 'atlas-strapline' }, 'OTHER SUNS, OTHER PLANETS'), el('h3', {}, 'Unusual planet systems'),
-    el('p', {}, level === 'little' ? 'Other stars have planets too. Some of them are very strange! Tap one to watch its planets move.' : 'Ten families of planets that do not look like ours. Each page has a moving diagram of its orbits and, where widths have been measured, a true-scale line-up beside Earth.'),
+    el('p', { class: 'atlas-strapline' }, 'OTHER SUNS, OTHER PLANETS'), el('h3', {}, SYSTEMS_INTRO.title),
+    el('p', {}, level === 'little' ? SYSTEMS_INTRO.little : SYSTEMS_INTRO.more),
     el('div', { class: 'observe-controls', role: 'group', 'aria-label': 'Choose a kind of system' }, filters), status, shown,
     level === 'little'
       ? el('details', { class: 'grownups' }, el('summary', {}, 'For grown-ups: three things to keep in mind'), notes)

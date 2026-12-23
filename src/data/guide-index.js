@@ -22,8 +22,17 @@
 //   reveal    headings to scroll to, best first
 //   sources   { title, url }, copied from the page's own citations
 //   status    'strong' | 'leading' | 'open', with statusText, where the atlas says so
+//   note      a caution shown with the quote. mustSay shows it to the youngest readers too
+//   words     other words people may ask with. They help the search and are never shown
+//   unprinted true when the page does not print the words, so the window has to say so
+//
+// guide-collectors.js holds the collectors for planet numbers, rankings, puzzles,
+// Cosmic Origins, nebulae, planet systems and small bodies.
 
 import { CATALOG, getEntry } from './catalog.js';
+import { COLLECTED_ALIASES, PAGE_COLLECTORS, article, collectFindings, collectNumbers, collectSmallBody } from './guide-collectors.js';
+import { isMetricFact } from './planet-metrics.js';
+import { isSmallBody } from './small-bodies.js';
 import { STORIES } from './stories.js';
 import { starTypes } from './explorer-catalog.js';
 import { COMPOSITION, PLACES_OF_INTEREST, moonCount, moonDirectory } from './explorer-details.js';
@@ -58,6 +67,7 @@ const ALIASES = {
   'big-bang': ['Big Bang', 'old is the universe', 'age of the universe', 'universe begin', 'universe began', 'universe start', 'origin of the universe'],
   'light-years': ['light year'], 'finding-exoplanets': ['exoplanet'], wormhole: ['wormhole'],
   'creature:tyrannosaurus': ['T. rex'],
+  ...COLLECTED_ALIASES,
 };
 
 const PLANET_BY_ID = new Map(PLANETS.map((planet) => [planet.id, planet]));
@@ -66,7 +76,6 @@ const COMPOSITION_FACT = /^(?:made of|air|interior|likely layers|color from|lake
 
 const unique = (items) => [...new Set(items.filter(Boolean))];
 const words = (id) => id.replaceAll('-', ' ');
-const article = (category, id = '') => ({ view: 'article', category, id });
 
 /** One shape for the citation styles used across the atlas. Anything but https is dropped. */
 export function toSource(value) {
@@ -93,8 +102,12 @@ export function defaultArticles() {
   return table;
 }
 
-const CATEGORIES = { star: 'stars', nebula: 'stars', galaxy: 'galaxies', planet: 'planets', dwarf: 'dwarf-worlds', candidate: 'dwarf-worlds' };
-export const defaultCategory = ({ group }) => CATEGORIES[group] ?? 'more';
+const CATEGORIES = {
+  star: 'stars', nebula: 'stars', galaxy: 'galaxies', planet: 'planets', dwarf: 'dwarf-worlds', candidate: 'dwarf-worlds',
+  asteroid: 'small-bodies', comet: 'small-bodies', interstellar: 'small-bodies',
+};
+/** The same rule as the encyclopedia's categoryFor(), for use without a page. */
+export const defaultCategory = ({ section, group }) => section ?? CATEGORIES[group] ?? 'more';
 
 // ---- Objects and ideas -----------------------------------------------------------
 
@@ -141,7 +154,8 @@ function collectArticles(add, { articles, categoryFor }) {
       section({ field: 'evidence', heading: 'Evidence and interpretation', reveal: ['Evidence and interpretation'], text: { science: evidence }, only: 'science' });
     }
 
-    const shown = (item.facts ?? []).filter(([label]) => !(moonCount(item.id) !== null && MOON_FACT.test(label)) && !(COMPOSITION[item.id] && COMPOSITION_FACT.test(label)));
+    collectNumbers(section, item.id, name);
+    const shown = (item.facts ?? []).filter(([label]) => !isMetricFact(item.id, label) && !(moonCount(item.id) !== null && MOON_FACT.test(label)) && !(COMPOSITION[item.id] && COMPOSITION_FACT.test(label)));
     const stated = (label, value, sources) => section({ field: 'fact', heading: 'Fast facts', lead: label, reveal: [label, 'Fast facts'], text: String(value), sources });
     for (const [label, value] of shown) stated(label, value, own);
     for (const [label, key, unit] of MEASURES) {
@@ -159,10 +173,17 @@ function collectArticles(add, { articles, categoryFor }) {
     }
     if (item.open) section({ field: 'open', heading: 'What we still don’t know', reveal: ['What we still don’t know'], text: item.open, status: 'open', sources: extra });
 
+    if (isSmallBody(item)) collectSmallBody((rest) => section({ sources: extra, ...rest }), item);
     if (planet) collectPlanet((rest) => section({ sources: extra, ...rest }), planet, name);
     collectDetails(section, item, name);
   }
 }
+
+// Planet data that repeats a ranked number, sometimes with another definition.
+const RANKED_DATA = new Set([
+  'Mass', 'Average density', 'Gravity', 'Gravity at the cloud tops', 'Turns once in', 'Tilt', 'Orbit shape', 'Sunrise to sunrise', 'Air pressure', 'Day',
+  'Average surface temperature', 'Temperature', 'Moons',
+]);
 
 function collectPlanet(section, planet, name) {
   planet.history.forEach((chapter, i) => section({
@@ -174,6 +195,7 @@ function collectPlanet(section, planet, name) {
   for (const [when, text] of planet.discovery) section({ field: 'history', heading: 'Discoveries and open questions', lead: when, reveal: [`${when}:`, 'Discoveries and open questions'], text: { junior: text } });
   for (const question of planet.open) section({ field: 'open', heading: 'Still to find out', reveal: ['Still to find out'], text: question, status: 'open' });
   for (const [label, value] of planet.data ?? []) {
+    if (RANKED_DATA.has(label)) continue;
     section({ field: 'fact', heading: 'Planet data', lead: label, text: value, unprinted: true, note: `From the atlas’s planet data. The ${name} page does not print this figure.` });
   }
 }
@@ -345,12 +367,13 @@ export function collectTimeline(add, { id, name, kind = 'Timeline', category, pa
 
 function collectJourneys(add) {
   for (const [id, mission] of Object.entries(JOURNEYS)) {
-    collectTimeline(add, { ...mission, id, kind: 'Spacecraft journey', category: 'journeys', dateText: missionDate, aliases: id === 'voyager-2' ? ['Voyager'] : [] });
+    collectTimeline(add, { ...mission, id, kind: 'Spacecraft journey', category: 'journeys', dateText: missionDate, aliases: { 'voyager-2': ['Voyager'], rosetta: ['Philae'] }[id] ?? [] });
+    collectFindings(add, id, mission);
   }
 }
 
 /** Everything the guide can quote. Add a collector here for a new kind of page. */
-export const COLLECTORS = [collectArticles, collectStarTypes, collectTours, collectEarthHistory, collectEarthMotion, collectLabs, collectStories, collectJourneys];
+export const COLLECTORS = [collectArticles, ...PAGE_COLLECTORS, collectStarTypes, collectTours, collectEarthHistory, collectEarthMotion, collectLabs, collectStories, collectJourneys];
 
 /** Science Lab pages that go with an object, matching the buttons on its article. */
 export function labFor(topic) {

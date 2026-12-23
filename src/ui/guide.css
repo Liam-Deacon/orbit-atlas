@@ -32,6 +32,8 @@
 .guide__chip { font-size: 0.94rem; text-align: left; }
 .guide__link { min-height: 44px; color: #a6dafe; text-decoration: underline; }
 
+.guide__outside, .guide__voice { margin-top: 12px; }
+.guide__answers:not(:empty) + .guide__outside, .guide__answers:not(:empty) + .guide__voice { margin-top: 22px; }
 .guide__model progress { width: 100%; accent-color: var(--amber); }
 .guide__generated { display: grid; gap: 8px; width: 100%; padding: 14px 16px; border: 2px dashed var(--amber); border-radius: 18px; line-height: 1.55; }
 .guide__label b { color: var(--amber); }
@@ -59,7 +61,8 @@
   margin: 0;
   transform: translateX(-50%);
 }
-.guide[data-keyboard] #guide-privacy, .guide[data-keyboard] .guide__subject { display: none; }
+/* The privacy line gives way to save space, but never while words may leave the device. */
+.guide[data-keyboard] #guide-privacy:not(.guide__sends), .guide[data-keyboard] .guide__subject { display: none; }
 .guide[data-keyboard] .guide__form { padding-bottom: 8px; }
 
 @media (max-width: 620px) {
@@ -73,6 +76,6 @@
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .guide .dialog__head { padding-block: 4px; }
-  .guide #guide-privacy { display: none; }
+  .guide #guide-privacy:not(.guide__sends) { display: none; }
   .guide__form { padding-block: 6px; }
 }

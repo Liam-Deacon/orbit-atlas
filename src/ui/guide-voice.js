@@ -1,6 +1,7 @@
 // A calm reading voice for the guide, made by the browser's own speech engine.
 // It never listens, records or copies a voice. Some browsers make speech on a
-// server, so each voice says where the browser reports that it runs.
+// server, so each voice says where the browser reports that it runs. A voice that is
+// online, or may be, says nothing until a person chooses it.
 //
 // Speech starts from a tap or key press. Replies are read automatically only
 // after a person switches that on, and the choice lasts until the page closes.
@@ -97,8 +98,11 @@ export function createGuideVoice({ view = globalThis.window, language = 'en' } =
     tell();
   }
 
+  /** True while the only voice to use could send words away and nobody has agreed to that. */
+  const needsChoice = () => Boolean(chosen) && chosen.place !== 'device' && chosen.id !== wanted;
+
   function start(text, owner) {
-    const parts = chosen ? speechParts(text) : [];
+    const parts = chosen && !needsChoice() ? speechParts(text) : [];
     if (!parts.length) return false;
     voice.stop();
     if (synth.speaking || synth.pending) synth.cancel(); // The page's Listen button shares this queue.
@@ -145,7 +149,9 @@ export function createGuideVoice({ view = globalThis.window, language = 'en' } =
         owner: session?.owner ?? null,
         voices: voices.map(({ id, name, lang, place, label }) => ({ id, name, lang, place, label })),
         voiceId: chosen?.id ?? null,
+        place: chosen?.place ?? null, // 'device', 'unknown' or 'remote'
         notice: chosen ? PLACES[chosen.place].notice : '',
+        needsChoice: needsChoice(),
         settings: { ...settings },
         autoRead,
         problem,
@@ -234,9 +240,10 @@ export function createVoiceControls(voice, { sample = 'Hello. Let’s drift past
   }, tryIcon, tryLabel);
   const gentle = el('button', { type: 'button', class: 'button button--quiet', onclick: () => voice.adjust(GENTLE) }, 'Gentle settings');
   const notice = el('p', { id: noticeId, class: 'guide-voice__notice' });
+  const agree = el('button', { type: 'button', class: 'button button--quiet guide-voice__agree', 'aria-describedby': noticeId, onclick: () => { voice.choose(voice.state.voiceId); picker.focus(); } }, 'Use this voice anyway');
   const status = el('p', { class: 'guide-voice__status', role: 'status' });
   const settings = el('div', { class: 'guide-voice__settings' },
-    el('label', { class: 'guide-voice__row' }, el('span', {}, 'Voice'), picker), notice,
+    el('label', { class: 'guide-voice__row' }, el('span', {}, 'Voice'), picker), notice, agree,
     sliders.map(({ row }) => row),
     el('label', { class: 'guide-voice__check' }, auto, el('span', {}, 'Read replies aloud')),
     el('div', { class: 'guide-voice__actions' }, tryButton, gentle));
@@ -251,6 +258,8 @@ export function createVoiceControls(voice, { sample = 'Hello. Let’s drift past
     }
     picker.value = state.voiceId ?? '';
     notice.textContent = state.notice;
+    agree.hidden = !state.needsChoice;
+    tryButton.disabled = state.needsChoice;
     for (const { name, input, output } of sliders) {
       input.value = String(state.settings[name]);
       input.setAttribute('aria-valuetext', percent(state.settings[name]));
@@ -264,15 +273,28 @@ export function createVoiceControls(voice, { sample = 'Hello. Let’s drift past
   };
   show(voice.state);
   const unwatch = voice.watch(show);
-  return { element, destroy() { unwatch(); if (voice.state.owner === owner) voice.stop(); } };
+  return {
+    element,
+    /** Moves to the control that needs a decision. */
+    focus() { (voice.state.needsChoice ? agree : picker).focus(); },
+    destroy() { unwatch(); if (voice.state.owner === owner) voice.stop(); },
+  };
 }
 
-/** A Listen / Stop button for one reply: { element, destroy }. `getText` runs on each press. */
-export function createListenButton(voice, getText) {
+/**
+ * A Listen / Stop button for one reply: { element, owner, destroy }. `getText` runs on each press.
+ * `onNeedsChoice` runs instead of speaking when a person has to agree to an online voice first.
+ * Pass `owner` to `readReply()` so this button becomes Stop while its reply is read automatically.
+ */
+export function createListenButton(voice, getText, { onNeedsChoice = () => {} } = {}) {
   const owner = {};
   const element = el('button', {
     type: 'button', class: 'button button--quiet guide-voice__listen',
-    onclick: () => (voice.state.owner === owner ? voice.stop() : voice.speak(getText(), { owner })),
+    onclick: () => {
+      if (voice.state.owner === owner) voice.stop();
+      else if (voice.state.needsChoice) onNeedsChoice();
+      else voice.speak(getText(), { owner });
+    },
   });
   let shown = null;
   const show = ({ available, owner: current }) => {
@@ -284,5 +306,5 @@ export function createListenButton(voice, getText) {
   };
   show(voice.state);
   const unwatch = voice.watch(show);
-  return { element, destroy() { unwatch(); if (voice.state.owner === owner) voice.stop(); } };
+  return { element, owner, destroy() { unwatch(); if (voice.state.owner === owner) voice.stop(); } };
 }

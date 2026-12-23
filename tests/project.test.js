@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
+import { CONNECT_ORIGINS } from '../src/data/guide-providers.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -30,7 +31,7 @@ test('nothing is loaded from another site', async () => {
   }
 });
 
-test('nothing is stored or sent; only fixed same-site terrain assets may be fetched', async () => {
+test('nothing is stored, and only same-site terrain files are fetched without being asked', async () => {
   for (const file of await sourceFiles()) {
     const text = await read(file);
     const allowed = file === 'src/ui/terrain.js'
@@ -38,6 +39,28 @@ test('nothing is stored or sent; only fixed same-site terrain assets may be fetc
       : text;
     assert.doesNotMatch(allowed, /document\.cookie|localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest|\bfetch\(/, file);
   }
+});
+
+test('the page may contact only itself and the approved search hosts', async () => {
+  const html = await read('index.html');
+  assert.equal(html.match(/connect-src ([^;]+)/)[1], ["'self'", ...CONNECT_ORIGINS].join(' '));
+  assert.match(html, /img-src 'self' data: blob:;/, 'pictures found by a search are linked, never loaded');
+  for (const file of await sourceFiles()) {
+    const code = (await read(file)).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''); // A comment may show how to use it.
+    const uses = code.match(/(?:window|globalThis|self)\s*(?:\?\.|\.|\[['"])\s*fetch\b/g) ?? [];
+    // The one place the network is handed over. guide-research.js then waits for consent.
+    assert.equal(uses.length, file === 'src/main.js' ? 1 : 0, file);
+  }
+  assert.match(await read('src/main.js'), /createGuideResearch\(\{ fetch: window\.fetch \}\)/);
+});
+
+test('the on-device model code is loaded on demand, never with the page', async () => {
+  for (const file of await sourceFiles()) {
+    assert.doesNotMatch(await read(file), /^\s*(?:import|export)\b[^;]*from\s+['"][^'"]*guide-model\.js['"]/m, file);
+  }
+  assert.match(await read('src/ui/guide.js'), /await import\('\.\.\/lib\/guide-model\.js'\)/);
+  const { dependencies } = JSON.parse(await read('package.json'));
+  assert.deepEqual(Object.keys(dependencies), ['three'], 'no model runtime is bundled');
 });
 
 test('the 3D engine has a single animation loop', async () => {

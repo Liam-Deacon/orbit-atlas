@@ -55,13 +55,14 @@ test('every section has a home, words and a source the atlas already cites', asy
 
 test('measurements are answered with the matching fact, and nothing else', () => {
   const cases = [
-    ['How far is Mars from the Sun?', 'mars', 'Distance from the Sun', /AU/],
-    ['how hot is venus', 'venus', 'Surface', /465 °C/],
+    ['How far is Mars from the Sun?', 'mars', 'Distance from the Sun', /^228 million km \(1\.52 AU\)$/],
+    ['how hot is venus', 'venus', 'Mean temperature', /^464 °C$/],
     ['How many moons does Saturn have?', 'saturn', 'Saturn', /^\d+ known moons$/],
-    ['How long is a year on Neptune?', 'neptune', 'Year', /165 Earth years/],
+    // Both ways to time Neptune's year are given, each with its definition.
+    ['How long is a year on Neptune?', 'neptune', 'Year', /^164 Earth years \(59,800 Earth days; 163\.7 Earth years; 164\.8 Earth years if timed against the stars\)$/],
     ['How big was T. rex?', 'creature:tyrannosaurus', 'Size', /m long/],
     ['How far is the Moon from Earth?', 'moon', 'Distance from Earth', /384,400 km/],
-    ['how heavy is saturn', 'saturn', 'Mass', /95 Earths/],
+    ['how heavy is saturn', 'saturn', 'Mass', /^95\.1 Earths \(568 × 10²⁴ kg\)$/],
   ];
   for (const [question, topic, label, value] of cases) {
     const passage = lead(ask(question, { level: 'little' }));

@@ -51,10 +51,12 @@ const listNames = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', '
 
 /**
  * const panel = createResearchPanel({ research, getLevel: () => state.level, onResult });
- * panel.offer(question);  // when the Encyclopedia has no answer
- * panel.cancel();         // on navigation or close
+ * panel.offer(question);    // when the Encyclopedia has no answer
+ * panel.suggest(question);  // after any other reply: fills in the words and never searches
+ * panel.levelChanged();     // the reading mode decides which sites are asked
+ * panel.cancel();           // on navigation or close
  */
-export function createResearchPanel({ research, getLevel = () => 'little', onResult = () => {} }) {
+export function createResearchPanel({ research, getLevel = () => 'little', onResult = () => {}, onAutomatic = () => {} }) {
   let running = null;
 
   const privacy = el('p', { class: 'guide-research__privacy' });
@@ -68,7 +70,7 @@ export function createResearchPanel({ research, getLevel = () => 'little', onRes
   });
   const go = el('button', { type: 'button', class: 'button button--quiet', onclick: () => run('search') }, 'Search');
   const stop = el('button', { type: 'button', class: 'button button--quiet', onclick: () => { cancel(); input.focus(); } }, 'Stop');
-  const auto = el('input', { type: 'checkbox', autocomplete: 'off' });
+  const auto = el('input', { type: 'checkbox', autocomplete: 'off', onchange: () => onAutomatic(auto.checked) });
   const status = el('p', { class: 'guide-research__status', role: 'status' });
   const results = el('div');
   const element = el('section', { class: 'guide-research', 'aria-label': 'Search outside Atlas' },
@@ -79,9 +81,10 @@ export function createResearchPanel({ research, getLevel = () => 'little', onRes
     el('label', { class: 'guide-research__check' }, auto, el('span', {}, 'Search by itself when the Encyclopedia has no answer')),
     status, results);
 
+  const destinations = () => listNames(providersFor(getLevel()).map((id) => PROVIDERS[id].name));
+
   function explain() {
-    const names = listNames(providersFor(getLevel()).map((id) => PROVIDERS[id].name));
-    privacy.textContent = `Only these words go to ${names}, never the chat. Leave out names and private details. Like any website, they can see your internet address.`;
+    privacy.textContent = `Only these words go to ${destinations()}, never the chat. Leave out names and private details. Like any website, they can see your internet address.`;
   }
 
   function setBusy(busy) {
@@ -118,19 +121,30 @@ export function createResearchPanel({ research, getLevel = () => 'little', onRes
     status.textContent = 'Search stopped.';
   }
 
-  /** Fills in suggested words. Searches only if automatic searching is on and nothing looked private. */
-  async function offer(question) {
+  /** Fills in words from a question and shows ready-made links. Sends nothing. */
+  function suggest(question, before = '') {
     cancel();
     explain();
-    const { query, redacted } = suggestQuery(question);
-    input.value = query;
-    if (auto.checked && query && !redacted) return run('fallback');
-    status.textContent = query ? 'The Encyclopedia has no answer yet. Check the words, then press Search.' : 'Type a word or two, then press Search.';
-    results.replaceChildren(...[linkList(researchLinks(query, { level: getLevel() }))].filter(Boolean));
-    return null;
+    const suggested = suggestQuery(question);
+    input.value = suggested.query;
+    status.textContent = suggested.query ? `${before}Check the words, then press Search.` : 'Type a word or two, then press Search.';
+    results.replaceChildren(...[linkList(researchLinks(suggested.query, { level: getLevel() }))].filter(Boolean));
+    return suggested;
+  }
+
+  /** Searches only if automatic searching is on and nothing looked private. */
+  async function offer(question) {
+    const { query, redacted } = suggest(question, 'The Encyclopedia has no answer yet. ');
+    return auto.checked && query && !redacted ? run('fallback') : null;
+  }
+
+  /** A search that is under way was agreed to for the old mode's sites, so it stops. */
+  function levelChanged() {
+    cancel();
+    explain();
   }
 
   explain();
   setBusy(false);
-  return { element, offer, cancel, get automatic() { return auto.checked; } };
+  return { element, offer, suggest, levelChanged, cancel, get automatic() { return auto.checked; }, get destinations() { return destinations(); } };
 }

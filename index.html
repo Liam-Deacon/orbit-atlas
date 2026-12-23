@@ -6,7 +6,7 @@
     <meta name="description" content="Ride along with Earth and explore planets, moons, stars and galaxies. A 3D space atlas for curious people aged 5 and up." />
     <meta name="theme-color" content="#04070f" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://images-api.nasa.gov https://en.wikipedia.org https://api.crossref.org; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <title>Orbit Atlas</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -99,7 +99,7 @@
     <dialog class="dialog dialog--small" id="about-dialog" aria-labelledby="about-title"></dialog>
 
     <noscript>
-      <p class="noscript">Orbit Atlas needs JavaScript to run. It works entirely in your browser and does not track you.</p>
+      <p class="noscript">Orbit Atlas needs JavaScript to run. It runs in your browser and does not track you. It sends nothing to other sites unless you ask it to search them or choose an online reading voice.</p>
     </noscript>
     <script type="module" src="/src/main.js"></script>
   </body>

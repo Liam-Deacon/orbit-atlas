@@ -2,7 +2,7 @@
 // NASA's Planetary Fact Sheet (metric), so its rounding and definitions apply.
 // tests/planet-metrics.test.js checks them against each other with physics.
 
-import { GIANTS, PLANET_IDS, ROCKY, sizeOf } from '../lib/planet-stats.js';
+import { GIANTS, PLANET_IDS, ROCKY, leanFromUpright, sizeOf } from '../lib/planet-stats.js';
 import { SOURCES } from './encyclopedia/sources.js';
 import { JPL_MOON_SOURCE, moonCount } from './explorer-details.js';
 
@@ -257,6 +257,12 @@ const FACT_METRICS = {
   'One turn': 'spin', 'Axial tilt': 'tilt', Tilt: 'tilt', Mass: 'mass', 'Average density': 'density', Surface: 'temperature',
   'Average temperature': 'temperature', 'Orbital speed': 'speed', 'Air pressure': 'pressure',
 };
+/**
+ * True for a plain fact that repeats a number in METRICS. Those facts are rounded, or
+ * use another definition, so anything that quotes a planet's number uses METRICS instead.
+ */
+export const isMetricFact = (id, label) => PLANET_IDS.includes(id) && Object.hasOwn(FACT_METRICS, label);
+
 /** False for a plain fact that a ranking tile already shows at this reading level. */
 export function keepPlainFact(entry, label, level) {
   if (!PLANET_IDS.includes(entry.id)) return true;
@@ -304,6 +310,30 @@ export function tileValue(metric, id) {
   if (metric.unit === 'density') return FORMATS.density(value)[1];
   return [formatValue(metric, value)[0], directionOf(metric, value)].filter(Boolean).join(', ');
 }
+
+/**
+ * One planet's number in full, exactly as its comparison page prints it: the friendly
+ * figure first, then the same measurement in other units, then how it was defined.
+ */
+export function valueStatement(metric, id) {
+  const value = metric.values[id];
+  if (!Number.isFinite(value)) return `Not ranked. ${metric.missing?.[id] ?? 'No value available'}.`;
+  const friendly = tileValue(metric, id);
+  const more = formatValue(metric, value).filter((text) => text && !friendly.startsWith(text));
+  if (metric.id === 'tilt' && value > 90) more.push(`${number(leanFromUpright(value), 3)}° from upright, spinning backward`);
+  if (metric.id === 'orbit-shape') more.push('0 would be a perfect circle');
+  const note = metric.rowNotes?.[id];
+  if (note) more.push(note[0].toLowerCase() + note.slice(1));
+  return more.length ? `${friendly} (${more.join('; ')})` : friendly;
+}
+
+/** The title of the note that shows one planet's number on a comparison page. */
+export const focusTitle = (name, metric, id) => `${name}: ${tileValue(metric, id)}`;
+
+// Sources about one planet are not cited for the others.
+const ONE_PLANET = { venusSheet: 'venus', mercury: 'mercury', venus: 'venus' };
+/** The page's citations that support this planet's number. */
+export const sourcesForValue = (metric, id) => metric.sources.filter((key) => (ONE_PLANET[key] ?? id) === id).map((key) => PLANET_SOURCES[key]);
 
 export function earthText(relative, metric) {
   if (!relative) return '';

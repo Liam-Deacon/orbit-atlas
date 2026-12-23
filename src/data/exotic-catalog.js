@@ -232,10 +232,22 @@ export const KNOWN_WORLDS = Object.freeze([
 ]);
 
 export const SYSTEM_NOTES = Object.freeze([
-  { title: 'Super-Earth means size', text: 'It is a planet heavier than Earth but lighter than Neptune. The name does not mean that it is rocky, has air or is anything like home.' },
-  { title: 'Habitable zone means distance', text: 'It is the range of distances where liquid water could exist, if a planet had the right air. Being inside it is not evidence of life.' },
-  { title: 'The pictures are drawings', text: 'Almost all of these planets are known from tiny changes in starlight. Nobody has seen their surfaces.' },
+  { id: 'super-earth', title: 'Super-Earth means size', text: 'It is a planet heavier than Earth but lighter than Neptune. The name does not mean that it is rocky, has air or is anything like home.' },
+  { id: 'habitable-zone', title: 'Habitable zone means distance', text: 'It is the range of distances where liquid water could exist, if a planet had the right air. Being inside it is not evidence of life.' },
+  { id: 'drawings', title: 'The pictures are drawings', text: 'Almost all of these planets are known from tiny changes in starlight. Nobody has seen their surfaces.' },
 ]);
+
+/** The opening words of the two guide pages. */
+export const NEBULAE_INTRO = Object.freeze({
+  title: 'Nebulae',
+  little: 'Nebulae are clouds in space. Some make new stars. Others are left behind when stars die.',
+  more: 'A nebula is a cloud of gas and dust. The word covers very different things: some clouds are making stars, and others are what is left of them. Here is how astronomers tell them apart.',
+});
+export const SYSTEMS_INTRO = Object.freeze({
+  title: 'Unusual planet systems',
+  little: 'Other stars have planets too. Some of them are very strange! Tap one to watch its planets move.',
+  more: 'Ten families of planets that do not look like ours. Each page has a moving diagram of its orbits and, where widths have been measured, a true-scale line-up beside Earth.',
+});
 
 /** The kinds of nebula, each with the clue that tells it apart. */
 export const NEBULA_TYPES = Object.freeze([

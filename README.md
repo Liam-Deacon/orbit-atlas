@@ -2,7 +2,7 @@
 
 A 3D space explorer for curious people aged 5 and up. Ride along with Earth, visit planets and moons, then head out to stars, galaxies and a black hole.
 
-It is a static site: plain ES modules, [Three.js](https://threejs.org/) and Vite. There is no server, account, cookie, analytics or remote asset.
+It is a static site: plain ES modules, [Three.js](https://threejs.org/) and Vite. There is no server, account, cookie, analytics or remote asset. It contacts other sites only if you search outside the atlas or choose an online reading voice. See [Privacy](#privacy).
 
 ## Run it
 
@@ -70,7 +70,7 @@ Single-key shortcuts work while the 3D view has focus, so they do not get in the
 - In **All places**, the up and down arrows move between the search box and the results. Closing it returns focus to the button that opened it.
 - If the device asks for reduced motion, the app starts paused and moves between places without flying. **Calm motion** in the About window does the same.
 - Without WebGL 2, or if the graphics context is lost, a 2D view takes over with the same places, text, stories and navigation.
-- **Listen** reads the text aloud using only voices the browser marks as on-device. It stays hidden when there are none, and on Android, where that mark is not dependable.
+- **Listen** reads the text aloud using only voices the browser marks as on-device. It stays hidden when there are none, and on Android, where that mark is not dependable. **Ask the Atlas** has its own voice settings, where an online voice can be used after you agree to it.
 
 ## Limitations
 
@@ -119,8 +119,11 @@ Three.js is used under the MIT License.
 | `src/scene/*-stage*.js` | The solar system, deep space and story scenes |
 | `src/data/guide-index.js` | Turns the atlas's own data into quotable sections for Ask the Atlas |
 | `src/lib/guide-search.js` | Reads a question, finds sections, picks quotes. No DOM or network. |
-| `src/lib/guide-model.js` | Optional summaries from a browser's built-in model, and the checks on them |
+| `src/data/guide-collectors.js` | The same for planet numbers, rankings, puzzles, Cosmic Origins, nebulae, systems and small bodies |
+| `src/lib/guide-model.js` | Optional summaries from a browser's built-in model, and the checks on them. Loaded only when the window opens. |
+| `src/lib/guide-research.js`, `src/data/guide-providers.js` | Optional outside search, and every address it may use |
 | `src/ui/guide.js`, `src/ui/guide.css` | The Ask the Atlas window |
+| `src/ui/guide-research-panel.js`, `src/ui/guide-voice.js`, `src/ui/guide-extras.css` | Its outside search box and reading voice |
 | `src/ui/` | DOM helpers, read-aloud and the 2D view |
 | `src/main.js` | State, routes, panels and keyboard |
 | `tests/` | Node tests for the data, the math and the project's promises |
@@ -157,6 +160,7 @@ Asteroids and comets are reading pages with no 3D body. Their text is in `src/da
 
 10. **Ask the Atlas** on a phone with the on-screen keyboard open: the question box stays visible, and a section link lands on the right heading.
 11. **Ask the Atlas** in desktop Chrome with the built-in model: download, cancel, summary, and the 3D view resuming afterwards. The tests use a simulated model, never the real one.
+12. **Ask the Atlas** outside search and reading voice: the steps in [docs/guide-extras.md](docs/guide-extras.md#check-by-hand). The tests use a simulated network and voice.
 
 ## Science reading, terrain and mission journeys
 
@@ -202,7 +206,7 @@ Open **Atlas** and turn on **Space music** for a slow, quiet background of soft 
 
 - It is off on every visit and starts only from that switch. The volume slider appears while it is on. Neither choice is saved.
 - It goes quiet while the tab is hidden and carries on when you return, but only if you left it on. If a phone interrupts it, for a call perhaps, the switch says Paused. It carries on when the phone allows, or when you press the switch.
-- It drops to about a fifth of its level while **Listen** is reading aloud.
+- It drops to about a fifth of its level while **Listen** or the Ask the Atlas voice is reading aloud.
 - The switch is hidden in browsers without Web Audio.
 
 `src/lib/ambient-score.js` chooses the notes. It is seeded, so the piece is the same every time, and each pass over its eight chords varies. `src/ui/ambient-music.js` builds the sound, the playback rules and the menu switch. The tests render that same graph through a small Web Audio stand-in (`tests/helpers/offline-audio.js`) to check level, clicks and silence. They cannot judge how it sounds, so listen to it in a browser, on a phone too, after changing it.
@@ -222,15 +226,37 @@ Follow-ups such as "how big is it?" or "tell me more" use the last subject, and 
 
 **Reading modes.** The mode picker rewrites the last answer. If only the wording for older readers has the figure asked for, that wording is used and labelled.
 
-**Privacy.** Questions are not saved, sent or put in the address. The last 12 turns stay in memory until you press Clear or leave the page. There is no microphone or speech recognition. **Listen** reads an answer aloud only when pressed, with the on-device voices described above.
+**Planet numbers.** A planet's distance, year, day, spin, size and other ranked numbers come only from the comparison table, in full, with their units and definition. Each link opens the comparison page that prints that number. The rounder figures in the older plain facts are not quoted. A question about a day gives sunrise to sunrise first and the spin second. A question about spinning gives only the spin.
 
 **Limits.** It matches words, a list of synonyms and simple question types. It understands English only, does no arithmetic, and can miss an answer that is worded very differently. It knows nothing outside the atlas.
+
+### Search outside the atlas
+
+This is optional and stays folded away. When the atlas has no answer the box opens with a few words filled in, except in the ages 5–7 mode. Nothing is sent until you press **Search**.
+
+- Only the words in the box go to NASA's image library and Wikipedia, and to Crossref in Science mode. The conversation is never sent.
+- A switch lets it search by itself, but only after a question the atlas cannot answer. It is off on every visit. While it is on, the line under the question box says where your words go. Questions that seem to hold private details still wait for you.
+- Results are labelled by source, with a caution, and stay in their own panel. They are never shown as an answer from the atlas.
+- Closing the window, pressing Clear or asking another question stops a search.
+
+### Reading voice
+
+**Listen** under an answer reads the atlas's words aloud. The voice settings hold speed, pitch, volume and a switch to read each reply, which is off on every visit. A voice on this device is used if there is one. If the browser has only an online voice, or cannot say where a voice runs, nothing is spoken until you agree to it.
+
+[docs/guide-extras.md](docs/guide-extras.md) has the details of both.
+
+### Privacy
+
+- Questions are not saved or put in the address. The last 12 turns stay in memory until you press Clear or leave the page.
+- Nothing is sent unless you search outside the atlas or choose an online reading voice. The sites you search see your words and your internet address. An online voice may send the words it reads to a speech service.
+- There is no microphone or speech recognition.
+- The page's security policy allows connections only to this site and the three search services. A test keeps that list and the code in step.
 
 ### Optional summaries from the browser's own model
 
 Some desktop versions of Chrome include a language model that pages can use through the [Prompt API](https://developer.chrome.com/docs/ai/prompt-api). See Chrome's [requirements](https://developer.chrome.com/docs/ai/get-started). Availability varies by version, device, free storage and settings, and most phones do not have it. Without it, the window says so and quotes work as usual.
 
-- Opening the window only asks the browser whether a model is there. A download starts only from its own button, shows progress and can be cancelled. The browser gets the model from its maker, and it can be several gigabytes.
+- Nothing about the model is loaded when the page starts. Opening the window loads a small part of the atlas's own code and asks the browser whether a model is there. In the ages 5–7 mode it does not even do that. A download starts only from its own button, shows progress and can be cancelled. The browser gets the model from its maker, and it can be several gigabytes.
 - A summary is written only when you press **Summarize with on-device AI** under an answer. The model gets the question and the quotes on screen, in a new session that is closed afterwards.
 - Input and output are capped, one job runs at a time, and it stops after 60 seconds, on Cancel or when the window closes. The 3D view rests meanwhile.
 - Summaries are labelled **AI-generated**, and every sentence must point to a quote. Sentences with missing or invalid references, links, or numbers and names that are not in the quotes are dropped. These checks catch obvious slips. **They do not prove a summary is right**, so the quotes stay above it.
@@ -243,19 +269,21 @@ The guide builds its index from the existing data modules the first time it open
 
 | You add | What to do |
 | --- | --- |
-| An entry in an existing collection (catalog, stars, galaxies, planets, Earth history, stories, journeys, labs) | Nothing |
+| An entry in an existing collection (catalog, stars, galaxies, planets, Earth history, stories, journeys, labs, puzzles, origins chapters, nebulae, systems, small bodies) | Nothing |
+| A number to rank in `METRICS` | Nothing for the number itself. Add the ways people ask for its largest and smallest value to `ENDS` in `src/data/guide-collectors.js`. If an older plain fact repeats it, add that label to `FACT_METRICS` in `src/data/planet-metrics.js`. |
 | A new collection of articles | Nothing, once `installEncyclopedia()` includes it in its `articles` table. The guide reads that live table. |
 | A timeline page | Call `collectTimeline()` from a collector. It takes the same shape as `JOURNEYS`: `{ id, name, category, page, tagline, events: [{ date, title, plain, science }], sources }`. |
 | Another kind of page | Write a collector, `(add) => { add.topic(…); add.section(…); }`, and add it to `COLLECTORS` in `src/data/guide-index.js` or pass it to `installGuide({ collectors })`. |
 
-The comment at the top of `src/data/guide-index.js` lists the fields of a section. Three rules matter:
+The comment at the top of `src/data/guide-index.js` lists the fields of a section. Four rules matter:
 
 1. Every section needs at least one `https` source. Sections without one are skipped and never quoted.
 2. `route`, `press` and `reveal` must match the page: the route that opens it, the buttons to press, and the headings to scroll to.
 3. Add everyday names people would type to `ALIASES`, or as `aliases` on the entry.
+4. Quote only what the page prints. If a page does not print the words, set `unprinted` and say so in `note`.
 
 `npm test` opens every encyclopedia section link on the real page code and checks that the quoted words are there. New fields inside an existing entry type still need a line in that type's collector.
 
 ### Possible later: a model that runs in more browsers
 
-[WebLLM](https://webllm.mlc.ai/docs/) and [Transformers.js](https://huggingface.co/docs/transformers.js/en/index) can run open models in the page with WebGPU. Neither is included. Each would add a dependency, a large third-party model download, and a change to the "nothing from another site" promise and its tests, so that is a separate decision. One would plug in as `installGuide({ model })`, with the same `check`, `prepare` and `answer` functions as `createOnDeviceModel()` in `src/lib/guide-model.js`. Its `answer` must pass replies through `validateGenerated()`, as the built-in one does.
+[WebLLM](https://webllm.mlc.ai/docs/) and [Transformers.js](https://huggingface.co/docs/transformers.js/en/index) can run open models in the page with WebGPU. Neither is included. Each would add a dependency, a large third-party model download, and a change to the "nothing from another site" promise and its tests, so that is a separate decision. One would plug in as `installGuide({ loadModel })`, which runs only when the window opens and resolves to an object with the same `check`, `prepare` and `answer` functions as `createOnDeviceModel()` in `src/lib/guide-model.js`. Its `answer` must pass replies through `validateGenerated()`, as the built-in one does.

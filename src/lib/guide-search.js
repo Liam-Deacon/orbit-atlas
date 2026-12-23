@@ -56,6 +56,7 @@ const SYNONYMS = Object.fromEntries(Object.entries({
   born: 'form birth began', made: 'formed form', form: 'formed born', begin: 'began start form', start: 'began begin form', started: 'began formed',
   dinosaur: 'dinosaurs', people: 'humans astronauts crew', person: 'humans', ground: 'surface', ice: 'icy', water: 'ocean liquid ice', sea: 'ocean',
   volcano: 'volcanic lava', volcanoes: 'volcanic lava', breathe: 'air atmosphere oxygen', travel: 'journey trip', quickly: 'fast', speed: 'fast', move: 'motion moving',
+  dangerous: 'danger', threat: 'danger',
 }).map(([word, more]) => [stem(word), more.split(' ').map(stem)]));
 
 // ---- What sort of question is it? ---------------------------------------------------
@@ -72,8 +73,12 @@ export const INTENTS = [
   { id: 'distance', strict: true, test: /\bhow (?:far|close|near)\b|\bdistances?\b|\blightyears? away\b/, fits: factLabel(/distance|light takes|reaches us|closest|farthest/i) },
   { id: 'temperature', strict: true, test: /\bhow (?:hot|cold|warm|cool)\b|\btemperatures?\b/, fits: (section) => section.field === 'fact' && /°C|\d K\b/.test(section.text.all ?? '') },
   { id: 'size', strict: true, test: /\bhow (?:big|large|wide|small|huge|tiny|tall)\b|\b(?:size|diameter|radius|width)\b/, fits: factLabel(/width|diameter|radius|size$|^size|extent/i) },
-  { id: 'day', strict: true, test: /\bhow long (?:is|does|are)\b.*\b(?:day|spin|rotate|turn)\b|\bday (?:last|length)\b|\blength of (?:a|the) day\b|\bhow (?:fast|quickly) .*\b(?:spin|rotate|turn)\b/, uses: /^(?:long|fast|quickly|day|spin|rotate|turn|last|length)$/, fits: factLabel(/^day$|one turn|turns once|sunrise|^sol\b|rotation/i) },
-  { id: 'year', strict: true, test: /\bhow long (?:is|does|are|was)\b.*\b(?:year|orbit|go around|goes around|go round|trip|circle|lap)\b|\b(?:year|orbital period)\b/, uses: /^(?:long|year|orbital|period|orbit|around|round|goes|trip|circle|lap)$/, fits: factLabel(/^year$|^one lap|trip around|orbit(?:al)? period|partner’s orbit|orbit of/i) },
+  // A day has two honest meanings. Sunrise to sunrise comes first in the index and is the
+  // everyday one. A question about spinning is answered only by a spin timed against the
+  // stars, except where the atlas has just one "Day" for a small world.
+  { id: 'spin', strict: true, test: /\bhow (?:long|fast|quickly|slowly)\b.*\b(?:spin|rotat|turn)(?:s|e|es|ing|ning)?\b(?: around)?(?: once)?|\brotation(?:al)? (?:period|speed|rate|time)\b/, uses: /^(?:long|fast|quickly|slowly|takes?|once|one|full|around|spin\w*|rotat\w*|turn\w*|period|speed|rate|time)$/, fits: factLabel(/one spin|one turn|turns once|rotation|^day$/i) },
+  { id: 'day', strict: true, test: /\bhow long (?:is|does|are)\b.*\bday\b(?: last)?|\bday (?:last|length)\b|\blength of (?:a|the) day\b/, uses: /^(?:long|day|last|length|takes?|one|full)$/, fits: factLabel(/^day(?:$|, sunrise)|one spin|one turn|turns once|sunrise|^sol\b|rotation/i) },
+  { id: 'year', strict: true, test: /\bhow long (?:is|does|are|was)\b.*\b(?:year|orbit|go around|goes around|go round|trip|circle|lap)\b|\b(?:year|orbital period)\b/, uses: /^(?:long|year|orbital|period|orbit|around|round|goes|trip|circle|lap|takes?|one|once|full)$/, fits: factLabel(/^year$|^one lap|trip around|orbit(?:al)? period|partner’s orbit|orbit of/i) },
   { id: 'age', strict: true, test: /\bhow old\b/, prefers: /\b(?:formed|age|old)\b/i, fits: (section, text) => factLabel(/^age$|when it lived|surface age/i)(section) || (['history', 'chapter', 'overview', 'story', 'evidence'].includes(section.field) && /\b(?:million|billion|\d,000) years (?:ago|old)\b/.test(`${section.lead} ${text}`)) },
   { id: 'mass', strict: true, test: /\bhow (?:heavy|massive)\b|\bweighs?\b|\bmass\b/, fits: factLabel(/mass/i) },
   { id: 'gravity', test: /\bgravity\b/, fits: factLabel(/gravity/i), keep: true },
@@ -82,7 +87,7 @@ export const INTENTS = [
   { id: 'find', test: /\bwhere (?:can|do|should|would) (?:i|we|you) (?:see|look|find|spot)\b|\b(?:tonight|constellation)\b/, fits: factLabel(/where to look|constellation|in our sky|sky pattern/i) },
   { id: 'photo', test: /\b(?:pictures?|photos?|photographs?|images?)\b/, fits: inFields('photo') },
   { id: 'landmark', test: /\b(?:places?|landmarks?|points? of interest) (?:to (?:see|visit|explore)|on|worth)\b/, fits: inFields('landmark') },
-  { id: 'why', test: /\bwhy\b|\bhow come\b|\bwhat caused\b/, fits: inFields('why') },
+  { id: 'why', test: /\bwhy\b|\bhow come\b|\bwhat caused\b/, fits: inFields('why', 'puzzle') },
 ];
 
 const HELP = /^(?:help|hi|hello|hey|hi there|what can (?:you|i) (?:do|ask)|who are you|what are you|how do(?:es)? (?:you|this) work)\b(?!.*\b(?:planet|star|moon|sun)\b)/;
@@ -130,6 +135,7 @@ function indexLevel(content, level) {
     const length = [...counts.values()].reduce((sum, count) => sum + count, 0);
     countInto(counts, section.lead, 2.5);
     countInto(counts, section.heading, 2);
+    countInto(counts, section.words ?? '', 1);
     countInto(counts, content.topics.get(section.topic).name, 1);
     total += length;
     for (const word of counts.keys()) frequency.set(word, (frequency.get(word) ?? 0) + 1);
@@ -145,6 +151,7 @@ function indexLevel(content, level) {
 
 const NOT_PLURAL = new Set(['moon', 'sun', 'earth', 'star']);
 const singular = (word) => (word.length > 3 && word.endsWith('s') && !/(?:ss|us)$/.test(word) ? word.slice(0, -1) : word);
+const plainName = (text) => tokens(text).map(singular).join(' ');
 
 /** Prepares content for searching. Each reading level is indexed the first time it is used. */
 export function createGuide(content) {
@@ -163,7 +170,7 @@ export function createGuide(content) {
     }
   }
   for (const section of content.sections) {
-    for (const text of [...Object.values(section.text), section.lead, section.heading]) for (const word of tokens(text)) vocabulary.add(word);
+    for (const text of [...Object.values(section.text), section.lead, section.heading, section.words ?? '']) for (const word of tokens(text)) vocabulary.add(word);
   }
   for (const name of names.keys()) for (const word of name.split(' ')) vocabulary.add(word);
   const single = [...names.keys()].filter((name) => name.length >= 4 && /^[a-z]+$/.test(name));
@@ -252,7 +259,9 @@ export function readQuestion(guide, raw) {
   let named = findTopics(guide, list);
   const intents = [];
   const spent = new Set();
-  for (const intent of INTENTS) {
+  // "Why is Venus hotter than Mercury?" is the title of a page, so it asks for that page.
+  const title = named.length === 1 && list.length > 2 && named[0].words.length === list.length;
+  for (const intent of title ? [] : INTENTS) {
     const match = intent.test.exec(measured);
     if (!match) continue;
     intents.push(intent);
@@ -273,7 +282,7 @@ export function readQuestion(guide, raw) {
   const conditions = [...new Set(named.filter((name) => !subjects.includes(name)).flatMap((name) => name.words).filter(useful))];
   const inNames = new Set(named.flatMap((name) => name.words));
   const terms = [...new Set(list.filter((word) => useful(word) && !spent.has(word) && !inNames.has(word)))];
-  return { asked, plain, corrected, intents, terms, conditions, topics: [...new Set(subjects.flatMap((name) => name.ids))], groups: subjects.map((name) => name.ids), comparing: comparing && subjects.length > 1 };
+  return { asked, plain, corrected, intents, terms, conditions, topics: [...new Set(subjects.flatMap((name) => name.ids))], groups: subjects.map((name) => name.ids), named: subjects.map((name) => plainName(name.words.join(' '))), comparing: comparing && subjects.length > 1 };
 }
 
 // ---- Finding and quoting ------------------------------------------------------------------
@@ -282,8 +291,9 @@ function scoreRows(guide, level, query) {
   const { rows, idf, average } = guide.level(level);
   const { intents } = query;
   const stems = [...new Set([...query.terms, ...query.conditions].map(stem))];
-  const groups = query.groups.map((ids) => ({
+  const groups = query.groups.map((ids, i) => ({
     ids,
+    asked: query.named?.[i] ?? '',
     names: ids.flatMap((id) => (guide.content.topics.get(id)?.aliases ?? []).slice(0, 2).map((alias) => tokens(alias).filter(useful).map(stem))).filter((parts) => parts.length),
   }));
   const wanted = intents.filter((intent) => intent.strict);
@@ -316,8 +326,10 @@ function scoreRows(guide, level, query) {
       covered += weight;
       score += weight * ((count * 2.2) / (count + 1.2 * (0.4 + 0.6 * (length / average))));
     }
-    // "Biggest planet" side by side says more than the same two words far apart.
-    if (hits > 1 && keyWords(row.text).some((word, i, all) => word !== all[i + 1] && stems.includes(word) && stems.includes(all[i + 1]))) score += 4;
+    // "Biggest planet" side by side says more than the same two words far apart, and most of
+    // all in the words kept for exactly that question.
+    const adjacent = (text) => keyWords(text).some((word, i, all) => word !== all[i + 1] && stems.includes(word) && stems.includes(all[i + 1]));
+    if (hits > 1) score += adjacent(section.words ?? '') ? 8 : adjacent(row.text) ? 4 : 0;
     let fits = 0;
     let measured = 0;
     for (const intent of intents) {
@@ -336,7 +348,11 @@ function scoreRows(guide, level, query) {
     } else if (!groups.length) continue;
     const coverage = whole ? covered / whole : 1;
     score += fits * 6 + near;
-    if (general) score += { overview: 9, story: 6, model: level === 'science' ? 8 : 2, wow: 5, line: 2, chapter: 1, landmark: 1 }[section.field] ?? 0;
+    if (general) {
+      score += { overview: 9, finding: 7, story: 6, puzzle: 6, model: level === 'science' ? 8 : 2, wow: 5, line: 2, chapter: 1, landmark: 1, outlier: 1 }[section.field] ?? 0;
+      // "What is a super-Earth?" wants the page with that name before a planet that lists it as another name.
+      if (groups.some(({ ids, asked }) => ids.length > 1 && ids.includes(section.topic) && asked === plainName(guide.content.topics.get(section.topic).name))) score += 3;
+    }
     else if (section.field === 'overview') score += 1.5;
     if (harder(row.tier, level) && section.only !== 'science') score *= 0.75;
     if (row.simpler) score *= 0.85;
@@ -397,7 +413,7 @@ function passageOf(guide, level, row, terms) {
     id: section.id, topic: topic.id, topicName: topic.name, heading: section.heading, lead: section.lead, field: section.field, ...cut,
     writtenFor: tier === 'science' && level !== 'science' ? 'science' : harder(tier, level) ? 'older' : null,
     status: section.status ? { id: section.status, label: STATUS[section.status], text: section.statusText ?? '' } : null,
-    method: section.method ?? '', note: section.note ?? '',
+    method: section.method ?? '', note: section.note ?? '', mustSay: Boolean(section.mustSay || section.unprinted),
     route: section.route, pick: section.pick ?? null, press: visible ? section.press : [], reveal: visible ? section.reveal : [], exact: visible && section.reveal.length > 0,
     sources: section.sources,
   };
@@ -574,10 +590,11 @@ export function answerQuestion(guide, question, { level = 'little', context = nu
 
 /** The topic shown on an encyclopedia page, or null. */
 export function topicOnPage(guide, category, id) {
-  for (const topic of guide.content.topics.values()) {
-    if (topic.route.view === 'article' && topic.route.category === category && topic.route.id === id) return topic;
-  }
-  return null;
+  const isHere = ({ route }) => route.view === 'article' && route.category === category && route.id === id;
+  for (const topic of guide.content.topics.values()) if (isHere(topic)) return topic;
+  // Some pages belong to a topic whose own article is elsewhere, such as one planet's place in a ranking.
+  const section = guide.content.sections.find(isHere);
+  return section ? guide.content.topics.get(section.topic) : null;
 }
 
 /** A starting context, for "Ask" buttons on an article. */

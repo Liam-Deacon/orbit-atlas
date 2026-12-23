@@ -391,6 +391,9 @@ test('there is no switch where music cannot work', () => {
 test('the app connects the music to the menu and to reading aloud, and nothing starts it', async () => {
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /installAmbientMusic\(document\.getElementById\('atlas-menu'\)\)/);
-  assert.match(main, /music\.setDucked\(narrator\.speaking\)/);
+  // Both voices quieten it: Listen in a panel, and the reading voice in Ask the Atlas.
+  assert.match(main, /const duckMusic = \(\) => music\.setDucked\(narrator\.speaking \|\| guideVoice\.state\.speaking\);/);
+  assert.match(main, /createNarrator\(\(\) => \{[^}]*duckMusic\(\);/);
+  assert.match(main, /guideVoice\.watch\(duckMusic\)/);
   assert.doesNotMatch(main, /music\.(start|toggle)/);
 });

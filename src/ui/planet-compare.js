@@ -4,7 +4,8 @@
 import { getEntry } from '../data/catalog.js';
 import { EVIDENCE } from '../data/stories.js';
 import {
-  DAY_LAB, FARTHEST, METRICS, METRIC_GROUPS, NEAREST, PLANET_SOURCES, directionOf, earthText, formatSummary, formatValue, getMetric, number, tileMetrics, tileValue,
+  DAY_LAB, FARTHEST, METRICS, METRIC_GROUPS, NEAREST, PLANET_SOURCES, directionOf, earthText, focusTitle, formatSummary, formatValue, getMetric, number, tileMetrics,
+  tileValue, valueStatement,
 } from '../data/planet-metrics.js';
 import { CLAIM_TYPES, PUZZLES, getPuzzle, puzzlesFor } from '../data/planet-puzzles.js';
 import {
@@ -171,10 +172,13 @@ function dayYearTable() {
       }))));
 }
 
+/** The asked-for planet's number. Ask the Atlas quotes this note word for word and links to its title. */
 function focusNote(metric, planetId) {
-  const row = standing(metric, planetId);
+  const full = valueStatement(metric, planetId);
+  const ranked = standing(metric, planetId).value !== null;
   return el('p', { class: 'pc-focus' }, orb(getEntry(planetId)),
-    el('span', {}, el('b', {}, `${nameOf(planetId)}: ${tileValue(metric, planetId)}`), el('small', {}, row.value === null ? `Not ranked. ${row.reason}.` : rankPhrase(metric, planetId))));
+    el('span', {}, el('strong', {}, focusTitle(nameOf(planetId), metric, planetId)),
+      ranked && el('small', {}, rankPhrase(metric, planetId)), full !== tileValue(metric, planetId) && el('small', {}, full)));
 }
 
 export function renderCompare(parent, { id, level, open }) {

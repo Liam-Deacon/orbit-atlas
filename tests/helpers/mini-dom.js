@@ -59,6 +59,7 @@ class Node {
       if (item instanceof Node) { item.remove(); item.parentElement = this; this.childNodes.push(item); } else this.childNodes.push(String(item));
     }
   }
+  prepend(...items) { for (const item of [...items].reverse()) { if (item instanceof Node) { item.remove(); item.parentElement = this; this.childNodes.unshift(item); } else this.childNodes.unshift(String(item)); } }
   appendChild(item) { this.append(item); return item; }
   replaceChildren(...items) {
     for (const child of this.children) child.parentElement = null;
