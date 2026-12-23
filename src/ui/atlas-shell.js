@@ -37,7 +37,8 @@ export function installAtlasMenu({ home, encyclopedia, compare, places, about, r
     places();
   });
   for (const [id, action] of Object.entries({ home, 'atlas-places': places, 'atlas-encyclopedia': encyclopedia, 'atlas-compare': compare, 'atlas-about': about, 'atlas-reset': reset })) {
-    document.getElementById(id).addEventListener('click', () => {
+    if (typeof action !== 'function') continue;
+    document.getElementById(id)?.addEventListener('click', () => {
       close({ returnFocus: true });
       action();
     });

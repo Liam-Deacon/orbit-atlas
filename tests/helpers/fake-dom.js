@@ -46,6 +46,12 @@ class Node {
       this.childNodes.push(node);
     }
   }
+  prepend(...items) {
+    const nodes = items.map((item) => item instanceof Node ? item : Object.assign(new Node('#text'), { words: String(item) }));
+    for (const node of nodes) { node.remove(); node.parentElement = this; }
+    this.childNodes.unshift(...nodes);
+  }
+  scrollIntoView() {}
   remove() {
     if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this);
     this.parentElement = null;
