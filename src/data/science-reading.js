@@ -82,7 +82,7 @@ const entries = [
   ],
   [
     "uranus",
-    "Uranus rolls around the Sun almost on its side, so its poles take turns having very long summers.",
+    "Uranus spins almost on its side while orbiting the Sun, with its axis pointing in nearly the same direction in space, so its poles take turns having very long summers.",
     "An obliquity near 98° explains the extreme seasons. A giant collision is one possible origin of the tilt, but the tilt alone can’t tell us which history is correct."
   ],
   [

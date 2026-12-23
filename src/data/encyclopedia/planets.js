@@ -93,9 +93,9 @@ export const PLANETS = [
         globe: { base: ['#cfeaf0', '#5f9fb8', '#1c4358'], features: [['land', 'scraps', { color: '#b08a5a', edge: '#7a5c38' }], ['clouds', '#fff6e0', { count: 12, opacity: 0.6 }]], seed: 23 },
       },
       {
-        id: 'greenhouse', when: 'Date unknown', title: 'The runaway greenhouse',
+        id: 'greenhouse', when: 'Date unknown', title: 'A powerful greenhouse',
         little: 'Thick air trapped the Sun’s heat. Venus got hotter and hotter.',
-        more: 'Steam traps heat. As more water turned to steam, Venus warmed up even more. Sunlight split the steam apart, and the light hydrogen escaped to space. With no oceans left, carbon dioxide from volcanoes stayed in the air instead of being locked away in rock, as happens on Earth.',
+        more: 'Water vapour traps heat. If Venus had oceans, evaporation could have strengthened warming; if it began with hot steam, oceans might never have condensed. Ultraviolet light split water molecules, allowing light hydrogen to escape. Without a long-lived liquid ocean, carbon dioxide could have accumulated rather than being removed as efficiently by rock–water reactions.',
         evidence: leading('The physics is well understood and Venus is losing hydrogen today. When it happened, and how fast, is uncertain.'),
         globe: { base: ['#fff3cf', '#e8a850', '#8a4a1c'], features: [['bands', ['#f0c070', '#e8a850', '#f7d898'], { wave: 7 }], ['haze', '#ff9a3a', { opacity: 0.25 }]], glow: '#ffb050', extra: 'outward', seed: 25 },
       },
@@ -135,7 +135,7 @@ export const PLANETS = [
     ],
     open: ['Did Venus ever have an ocean?', 'How often do its volcanoes erupt?', 'Why does it spin so slowly, and backward?'],
     data: [['Mass', '0.82 Earths'], ['Average density', '5.2 g/cm³'], ['Gravity', '8.9 m/s², 90% of Earth’s'], ['Air pressure', 'About 92 times Earth’s'], ['Sunrise to sunrise', '117 Earth days'], ['Tilt', '177°, nearly upside down']],
-    sources: cite('venus', 'magellan', 'venusVolcano', 'solarSystem'),
+    sources: [...cite('venus', 'magellan', 'venusVolcano', 'solarSystem'), {title:'NASA GISS · Ancient Venus climate models',url:'https://science.nasa.gov/earth/climate-change/nasa-climate-modeling-suggests-venus-may-have-been-habitable/'}, {title:'Turbet et al. (2021) · Night-side clouds and early oceans',url:'https://www.nature.com/articles/s41586-021-03873-w'}],
   },
   {
     id: 'earth',
@@ -364,7 +364,7 @@ export const PLANETS = [
   },
   {
     id: 'uranus',
-    line: 'The tipped-over giant that rolls around the Sun',
+    line: 'The ice giant with a nearly sideways spin axis',
     history: [
       {
         id: 'icy-birth', when: 'About 4.5 billion years ago', title: 'Born among the ice',
@@ -374,15 +374,15 @@ export const PLANETS = [
         globe: { base: ['#e6ffff', '#7fc4d0', '#2f6d7c'], features: [['bands', ['#a8dfe6', '#86ccd6', '#c4eef0'], { wave: 6 }]], disk: '#a8c8d8', seed: 81 },
       },
       {
-        id: 'tipped', when: 'Probably more than 4 billion years ago', title: 'Knocked on its side',
+        id: 'tipped', when: 'Date unknown', title: 'Tipped on its side',
         little: 'Something made Uranus tip right over. It may have been a giant crash.',
-        more: 'Computer models show that a hit from a world heavier than Earth could tip Uranus over and leave its moons circling in the same tilted way. A slower idea is that a big moon, now gone, gradually pulled it over.',
-        evidence: leading('The tilt is certain. The crash is the favorite explanation, not a proven one.'),
+        more: 'Computer models explore whether a giant impact could tip Uranus and produce debris from which satellites might form. Another model proposes that an outward-migrating ancient moon could tilt the planet through a spin–orbit resonance. The moon is hypothetical and neither history has been established.',
+        evidence: open('The tilt is measured. A giant impact is a traditional explanation, but the cause and date remain uncertain. The picture shows one possible scenario.'),
         globe: { base: ['#e6ffff', '#7fc4d0', '#2f6d7c'], features: [['bands', ['#a8dfe6', '#8ed5dc'], { wave: 2 }]], extra: 'impact', glow: '#ffd8a0', tip: 60, seed: 83 },
       },
       {
         id: 'seasons', when: 'Ever since', title: 'Seasons that last 21 years',
-        little: 'Uranus rolls around the Sun on its side. At either pole, it can stay dark for decades!',
+        little: 'Uranus keeps its spin axis tipped as it travels around the Sun. At either pole, it can stay dark for decades!',
         more: 'Each pole gets about 42 years of sunlight, then about 42 years of darkness. Around midsummer a bright cap of haze grows over the sunny pole. Hubble has now watched these slow changes for more than 20 years.',
         evidence: strong('This follows directly from the tilt and the 84-year trip around the Sun.'),
         globe: { base: ['#e6ffff', '#8ed5dc', '#397f8c'], features: [['bands', ['#aee3e8', '#92d3dc'], { wave: 1 }], ['caps', '#f2ffff', { north: 13, south: 0 }]], tip: 82, seed: 85 },
@@ -422,7 +422,7 @@ export const PLANETS = [
     ],
     open: ['What really tipped Uranus over?', 'Why does it give off so little heat?', 'Could some of its big moons hide oceans?'],
     data: [['Mass', '14.5 Earths'], ['Average density', '1.3 g/cm³'], ['Gravity at the cloud tops', '8.7 m/s²'], ['Coldest air measured', 'About −224 °C'], ['Wind speed', 'Up to 900 km/h'], ['Known rings', '13']],
-    sources: cite('uranus', 'voyager', 'webb', 'solarSystem'),
+    sources: [...cite('uranus', 'voyager', 'webb', 'solarSystem'), {title:'Kegerreis et al. (2018) · Giant-impact models',url:'https://iopscience.iop.org/article/10.3847/1538-4357/aac725'}, {title:'Saillenfest et al. (2022) · Ancient migrating satellite model',url:'https://arxiv.org/abs/2209.10590'}],
   },
   {
     id: 'neptune',
