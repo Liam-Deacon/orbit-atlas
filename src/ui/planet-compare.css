@@ -1,0 +1,119 @@
+/* Planet rankings, puzzles and the tiles that lead to them.
+   Colour and shape both mark a planet's family: amber circle rocky, blue diamond giant. */
+.pc-hint { color:var(--muted); font-size:.88rem; line-height:1.45; }
+.pc-lead { font-size:1.08rem; line-height:1.6; max-width:66ch; }
+.pc-caveat { margin-block:.7rem; padding:.7rem .9rem; border-left:3px solid var(--amber); border-radius:.7rem; background:#2a2416; color:#f6e6cb; line-height:1.5; }
+.atlas-library h5 { margin:.7rem 0 .35rem; font-size:1rem; }
+
+/* Tiles and links on a planet's page */
+.pc-tiles,.pc-links { display:grid; gap:.55rem; min-width:0; }
+.panel :is(.pc-tiles,.pc-links) h3 { margin:0; }
+.pc-tiles__grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,8.3rem),1fr)); gap:.45rem; }
+.pc-tile { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:center; align-items:center; gap:.1rem .3rem; min-height:4.6rem; padding:.55rem .65rem; border:1px solid #6d94c4; border-radius:.75rem; background:#172a49; text-align:left; line-height:1.22; }
+.pc-tile > * { grid-column:1; min-width:0; overflow-wrap:anywhere; }
+.pc-tile__name { color:#c3d3ec; font-size:.8rem; }
+.pc-tile b { font-size:1.04rem; }
+.pc-tile small { color:#ffd79b; font-size:.78rem; }
+.pc-tile .icon { grid-column:2; grid-row:1 / 4; width:1.05rem; height:1.05rem; color:var(--blue); }
+.pc-links__list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.45rem; margin-block:.4rem .8rem; }
+.pc-link { display:flex; align-items:center; justify-content:space-between; gap:.6rem; min-height:48px; padding:.55rem .8rem; border:1px solid #8a7447; border-radius:.75rem; background:#262338; font-weight:700; line-height:1.25; text-align:left; }
+.pc-link .icon { width:1.1rem; height:1.1rem; color:var(--amber); }
+
+/* Choosing a number */
+.pc-cards,.pc-puzzles { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr)); gap:.55rem; }
+.pc-card { display:grid; align-content:start; gap:.25rem; min-height:4.2rem; padding:.7rem .8rem; border:1px solid #3f5a80; border-radius:.75rem; background:#14233e; text-align:left; line-height:1.3; }
+.pc-card span { color:var(--muted); font-size:.85rem; }
+.pc-puzzles { margin-block:.8rem 1rem; }
+.pc-puzzle { display:grid; align-content:start; overflow:hidden; border:1px solid #3f5a80; border-radius:.9rem; background:#14233e; text-align:left; }
+.pc-puzzle__art svg { display:block; width:100%; height:auto; aspect-ratio:16/9; }
+.pc-puzzle__text { display:grid; justify-items:start; gap:.45rem; padding:.7rem .8rem .85rem; line-height:1.3; }
+.pc-picker { display:flex; flex-wrap:wrap; align-items:end; gap:.6rem; margin-block:.5rem .9rem; }
+.pc-picker label { display:grid; flex:1 1 15rem; gap:.25rem; min-width:0; color:#c9d9ee; font-size:.88rem; }
+.pc-picker select { width:100%; }
+.pc-picker__steps,.pc-sort { display:flex; flex-wrap:wrap; gap:.4rem; }
+.pc-sort { margin-block:.5rem; }
+:is(.pc-picker__steps,.pc-sort,.pc-transport) .button { min-height:44px; padding:.35rem .85rem; }
+.pc-sort [aria-pressed=true] { border-color:#9fdbff; background:#2b5478; color:#fff; }
+.pc-focus { display:flex; align-items:center; gap:.7rem; margin-block:.7rem; padding:.6rem .8rem; border:1px solid var(--amber); border-radius:.8rem; background:#241f22; }
+.pc-focus span:last-child { display:grid; }
+.pc-focus small { color:#ffd79b; font-size:.9rem; }
+
+/* The ranking. Rows are grids, so roles in the markup keep the table meaning. */
+.pc-table { display:block; width:100%; margin-block:.4rem .6rem; font-variant-numeric:tabular-nums; }
+.pc-table :is(thead,tbody) { display:block; }
+.pc-table tr { display:grid; grid-template-columns:2.3rem minmax(0,8.4rem) minmax(0,1fr) minmax(0,1.35fr); align-items:center; gap:.1rem .6rem; padding:.3rem .45rem; border-top:1px solid #2b3d5b; border-left:3px solid transparent; }
+.pc-table :is(th,td) { min-width:0; padding:0; text-align:left; }
+.pc-table thead tr { border-top:0; }
+.pc-table thead th { color:var(--muted); font-size:.8rem; font-weight:700; }
+.pc-table .is-focus { border-left-color:var(--amber); background:#26231f; }
+.pc-table .is-missing { color:var(--muted); }
+.pc-table .pc-rank { font-weight:750; }
+.pc-planet button { display:flex; align-items:center; gap:.5rem; min-height:44px; max-width:100%; font-weight:700; text-align:left; text-decoration:underline; text-decoration-color:#5f7fae; text-underline-offset:.22em; }
+.pc-planet .orb { font-size:25px; }
+.pc-value b { display:block; line-height:1.3; }
+.pc-value small { display:block; color:var(--muted); font-size:.8rem; line-height:1.35; }
+.pc-ends { display:flex; justify-content:space-between; gap:.5rem; padding-inline:.2rem; }
+.pc-track { position:relative; display:block; height:1.9rem; margin-inline:.6rem; }
+.pc-track i { position:absolute; left:var(--x); top:50%; transform:translate(-50%,-50%); }
+.pc-track__grid { width:1px; height:100%; background:#34486a; }
+.pc-track__median,.pc-key--median { width:2px; height:100%; background:#e9f1ff; }
+.pc-track__dot { width:14px; height:14px; box-shadow:0 0 0 2px #091227; }
+.pc-track__dot--rocky,.pc-key--rocky { border-radius:50%; background:var(--amber); }
+.pc-track__dot--giant,.pc-key--giant { background:var(--blue); }
+.pc-track .pc-track__dot--giant { width:12px; height:12px; transform:translate(-50%,-50%) rotate(45deg); }
+.pc-legend { display:flex; flex-wrap:wrap; gap:.3rem 1.1rem; color:#d5e0f6; font-size:.86rem; }
+.pc-legend span { display:inline-flex; align-items:center; gap:.45rem; }
+.pc-key { display:inline-block; width:12px; height:12px; }
+.pc-key--giant { width:10px; height:10px; transform:rotate(45deg); }
+.pc-key--median { width:2px; height:15px; }
+.pc-track i,.pc-key { forced-color-adjust:none; }
+
+.facts.pc-stats { grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr)); gap:.5rem; margin-block:.5rem .7rem; }
+.pc-stats dd { font-variant-numeric:tabular-nums; }
+.pc-outliers,.pc-evidence { display:grid; gap:.6rem; }
+.pc-outliers li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.7rem; }
+.pc-outliers .orb { font-size:30px; }
+.pc-scroll { overflow-x:auto; border:1px solid #2b3d5b; border-radius:.7rem; }
+.pc-small { width:100%; border-collapse:collapse; font-size:.9rem; font-variant-numeric:tabular-nums; }
+.pc-small :is(th,td) { padding:.5rem .65rem; border-top:1px solid #2b3d5b; text-align:left; }
+.pc-small thead th { border-top:0; color:var(--muted); font-size:.82rem; }
+.pc-small .is-long { color:#ffd79b; font-weight:800; text-decoration:underline; text-underline-offset:.25em; }
+
+/* Labs */
+.pc-lab { display:grid; gap:.6rem; margin-block:1.1rem; padding:.9rem; border:1px solid #40618b; border-radius:1rem; background:#0c182e; min-width:0; }
+.atlas-library .pc-lab h4 { margin:0; }
+/* Drawings crop to fill their box, so limit the width by screen height and never set a height. */
+.pc-lab__stage svg { display:block; width:min(100%,31rem,68vh); height:auto; margin-inline:auto; border-radius:.7rem; }
+.pc-lab__note { padding:.6rem .8rem; border-radius:.7rem; background:#1b2d4b; }
+.pc-jumps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr)); gap:.45rem; }
+.pc-jump { display:grid; align-content:center; gap:.1rem; min-height:52px; padding:.45rem .7rem; border:1px solid #6d94c4; border-radius:.7rem; background:#172a49; text-align:left; line-height:1.25; }
+.pc-jump span { color:#ffd79b; font-size:.88rem; }
+.pc-transport { display:flex; flex-wrap:wrap; align-items:end; gap:.6rem; }
+.pc-transport label { display:grid; flex:1 1 12rem; min-width:0; color:#c9d9ee; font-size:.88rem; }
+.atlas-library .pc-transport input { width:100%; min-height:44px; padding:0; background:none; accent-color:var(--amber); }
+
+/* Puzzles */
+.pc-tag { display:inline-block; padding:.18rem .6rem; border:1px solid currentColor; border-radius:99px; color:#a9ecff; font-size:.78rem; font-weight:750; line-height:1.35; }
+:is(.pc-tag--measured,.pc-tag--strong,.pc-tag--explained) { color:#8fe3b4; }
+:is(.pc-tag--rival,.pc-tag--open) { color:var(--amber); border-style:dashed; }
+.pc-tag--leading { color:var(--blue); border-style:dashed; }
+.pc-evidence li { padding-top:.6rem; border-top:1px solid #2b3d5b; }
+.pc-evidence p { margin-top:.3rem; }
+.pc-picture { margin:.6rem 0 .8rem; }
+.pc-picture svg { height:auto; border-radius:.6rem; }
+.pc-idea h5 { font-size:1.12rem; }
+.pc-idea .lab-results { display:grid; gap:.5rem; }
+.pc-sources a { display:inline-block; padding-block:.35rem; }
+
+@media (hover:hover) {
+  :is(.pc-tile,.pc-link,.pc-card,.pc-puzzle,.pc-jump):hover { background:#23406a; }
+  .pc-table tbody tr:hover { background:#16294a; }
+}
+@media (max-width:600px) {
+  .pc-table tr { grid-template-columns:1.9rem minmax(0,1fr) minmax(0,1.15fr); }
+  .pc-table .pc-scale { grid-column:1 / -1; }
+  .pc-table .is-missing .pc-scale { display:none; }
+  .pc-track { height:1.35rem; }
+  .pc-lab { padding:.65rem; }
+  .pc-lead { font-size:1.03rem; }
+}

@@ -27,6 +27,8 @@ Asset paths are relative (`base: './'`), so the site works at a project address 
 
 ## What is inside
 
+- **Compare Planets:** rank the eight planets by 15 numbers, including year, two kinds of day, tilt, mass, density and temperature. Open it from the home screen, the Atlas menu, search, or any number on a planet's page.
+- **Planet Puzzles:** nine illustrated questions, such as whether Venus had an ocean, what tipped Uranus over and why Venus turns so slowly. Measurements, leading ideas and competing ideas are labelled separately.
 - **Science Lab:** compare five modern Moon formation models and three historical alternatives. The 13+ view separates measurements from inferences and includes isotope results, the lunar core, volatile depletion, ages, tides and a worked Roche-limit estimate. Four additional labs explain stars, exoplanet measurements, redshift and planetary interiors.
 - **Image Gallery:** all locally served mission images remain accessible, with credits. The new lunar photographs and mosaic are separated from model schematics, and encyclopedia articles keep their explanatory diagrams alongside any mission photo.
 
@@ -97,6 +99,10 @@ Three.js is used under the MIT License.
 | --- | --- |
 | `src/data/` | Catalog, stories and drawing data. No DOM or Three.js. |
 | `src/lib/orbits.js` | Pure orbit math |
+| `src/lib/planet-stats.js` | Pure ranking, summary, day-length and season math |
+| `src/data/planet-metrics.js`, `src/data/planet-puzzles.js` | Planet numbers and questions, each with its sources |
+| `src/art/planet-puzzles.js` | Original puzzle and lab drawings |
+| `src/ui/planet-compare.js` | Rankings, puzzles, labs and the tiles that lead to them |
 | `src/scene/engine.js` | Renderer, camera flights and the single animation loop |
 | `src/scene/surfaces.js` | Planet surfaces, painted once on the GPU |
 | `src/scene/*-stage*.js` | The solar system, deep space and story scenes |
@@ -108,12 +114,23 @@ To add a place, add an entry to `src/data/solar.js` or `src/data/deep.js` and a 
 
 ## Testing
 
-`npm test` covers orbit math, catalog completeness, reading levels, routes and the privacy promises. It does not render anything, so also check these by hand in a browser:
+`npm test` covers orbit math, catalog completeness, reading levels, routes and the privacy promises. `tests/entry-point.test.js` also starts the real page and controller with a small stand-in for the browser. It is skipped on Node versions without `registerHooks` (added in 22.15). Nothing is laid out or painted, so also check these by hand in a browser:
 
 1. The opening view shows Earth, and **Ride Earth** keeps moving with it.
 2. A few places in each region, and both stories from start to finish.
 3. A phone-sized window in both orientations, using touch.
 4. Reduced motion turned on, and `?view=2d`.
+5. A ranking, a puzzle, the Day Lab and the Season Lab at about 320 pixels wide and on a phone held sideways.
+6. After changing `src/data/planet-metrics.js`, compare it with NASA's current fact sheet.
+
+## Comparing planets fairly
+
+- Values and definitions follow NASA's [Planetary Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) and its [notes](https://nssdc.gsfc.nasa.gov/planetary/factsheet/planetfact_notes.html). Moon counts use the atlas's own dated JPL list.
+- A **spin** is timed against the stars and a **day** runs from one sunrise to the next. Only Venus has a spin longer than its year. Only Mercury has a sunrise-to-sunrise day longer than its year.
+- Ground temperatures of rocky planets and 1-bar temperatures of giants are ranked separately. Giants have no surface pressure, so they are listed as missing, not as zero.
+- Rank 1 is always the largest value, equal printed values share a rank, and a minus sign on a spin means direction.
+- Medians and ranges describe our eight planets only. They do not show what is normal around other stars.
+- The tests check the numbers against each other with physics, such as Kepler's law and gravity from mass and width.
 
 ## Science reading, terrain and mission journeys
 

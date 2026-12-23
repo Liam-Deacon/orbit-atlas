@@ -26,12 +26,15 @@ import { missionFigure } from './mission-photos.js';
 import { MISSION_PHOTOS } from '../data/mission-photos.js';
 import { renderDrift, renderWeather } from './earth-motion.js';
 import { renderScience } from './science-labs.js';
+import { COMPARE_SEARCH, renderCompare, renderMetricTiles, renderPuzzleLinks, renderPuzzles } from './planet-compare.js';
+import { keepPlainFact } from '../data/planet-metrics.js';
+import './planet-compare.css';
 import { el } from './dom.js';
 
 const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES);
 const appendContent = (parent, ...items) => parent.append(...items.filter(Boolean));
 const links = (urls) => el('ul', {}, urls.map(({title,url}) => el('li', {}, el('a', {href:url,target:'_blank',rel:'noopener noreferrer'}, title))));
-const tabs = [['planets','Planets'],['earth-history','Earth History'],['stars','Stars'],['star-types','Star Types'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
+const tabs = [['planets','Planets'],['compare','Compare Planets'],['puzzles','Planet Puzzles'],['earth-history','Earth History'],['stars','Stars'],['star-types','Star Types'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
 const articles = Object.fromEntries(CATALOG.map(e=>[e.id,e]));
 for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',NEBULAE],['blackhole',BLACK_HOLES],['idea',IDEAS]]) {
   for (const extra of collection) {
@@ -71,16 +74,22 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
   const head=el('div',{class:'dialog__head'},heading,close);
   dialog.append(head,body);
   document.body.append(dialog);
-  let oldHash='', originFocus=null;
+  let oldHash='', originFocus=null, originKey='';
   const path = () => /^#encyclopedia(?:\/([^/?#]+))?(?:\/([^/?#]+))?$/.exec(location.hash);
   function dismiss() { history.replaceState(null,'',location.pathname+location.search+oldHash); dialog.close(); }
   dialog.addEventListener('cancel', (ev)=>{ev.preventDefault();dismiss();});
-  dialog.addEventListener('close',()=>originFocus?.isConnected&&originFocus.focus());
+  dialog.addEventListener('close',()=>{
+    if(originFocus?.isConnected)originFocus.focus();
+    // Changing the reading age in here redraws the panel. If that left focus nowhere, find the same button again.
+    else if(originKey&&document.activeElement===document.body)document.querySelector(`.panel [data-key="${originKey}"]`)?.focus();
+  });
   function open(category='planets', id='') {
-    if(!dialog.open){oldHash=path()?'':location.hash;originFocus=document.activeElement;dialog.showModal();}
+    if(!dialog.open){oldHash=path()?'':location.hash;originFocus=document.activeElement;originKey=originFocus?.dataset?.key??'';dialog.showModal();}
     const url='#encyclopedia/'+category+(id?'/'+id:'');
     if(location.hash!==url)history.replaceState(null,'',url);
     render(category,id);
+    // The button that led here is gone after a redraw. Start keyboard readers at the new page's title.
+    if(!dialog.contains(document.activeElement)){const title=body.querySelector('h3');title?.setAttribute('tabindex','-1');title?.focus({preventScroll:true});}
   }
   const readLocation=()=>{const m=path();if(m)open(m[1]||'planets',m[2]||'');else if(dialog.open)dialog.close();};
   window.addEventListener('popstate',readLocation);
@@ -95,6 +104,8 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     const content=el('section');
     body.replaceChildren(nav,el('label',{class:'atlas-library__age'},'Reading mode ',age),content);
     body.scrollTop=0;
+    if(category==='compare'){renderCompare(content,{id,level:getLevel(),open});return;}
+    if(category==='puzzles'){renderPuzzles(content,{id,level:getLevel(),open});return;}
     if(category==='terrain'){renderTerrain(content,{id,open});return;}
     if(category==='journeys'){renderJourneys(content,{id,level:getLevel(),open});return;}
     if(category==='earth-history'){
@@ -117,6 +128,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     const search=el('input',{type:'search','aria-label':'Search '+name,placeholder:'Find a topic…'});
     const results=el('div',{'aria-live':'polite'});
     appendContent(content,el('h3',{},name),
+      category==='planets'&&el('div',{class:'atlas-library__cards'},button('Compare the planets',()=>open('compare')),button('Solve planet puzzles',()=>open('puzzles'))),
       category==='stars'&&button('Learn the types of stars',()=>open('star-types')),
       category==='dwarf-worlds'&&el('p',{},'Compare recognised dwarf planets with candidates such as Sedna. Candidate status is not a formal designation.'),
       tour&&button(tour.title+' · Illustrated tour',()=>open(category,tour.pages[0][0])),search,results);
@@ -242,7 +254,8 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     appendContent(parent,button('Back to '+tabs.find(([key])=>key===category)[1],()=>open(category)),
       el('p',{class:'atlas-strapline'},e.kind||'Sky encyclopedia'),
       el('h3',{},e.name),e.line&&el('p',{},e.line),text&&text!==e.line&&el('p',{},text),
-      !e.artOnly&&!e.atlasOnly&&button('Visit in the sky',()=>{dismiss();visit(e.id);}));
+      !e.artOnly&&!e.atlasOnly&&button('Visit in the sky',()=>{dismiss();visit(e.id);}),
+      renderMetricTiles(e.id,{level,open}),renderPuzzleLinks(e.id,{open}));
     parent.append(renderExplorerDetails(e,{wow:fact,level,facts:(e.facts??[]).map(([label,value])=>({label,value}))},{
       onPlace: id=>{ const target=articles[id]; if(target)open(categoryFor(target),id); }, onEncyclopedia: open,
     }));
@@ -284,7 +297,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     if(photo) parent.append(photo);
     if(cosmos[e.id]) parent.append(sceneFigure(cosmos,e.id,e.alt||'A drawing of '+e.name+' based on astronomical observations.'));
     else if(e.group==='star'&&e.radius&&e.temp) parent.append(sceneFigure({star:k=>drawStarSize(k,e)},'star','Illustrative size and colour comparison with the Sun.'));
-    const stats=(e.facts??[]).filter(([label,value])=>explorerStatFilter(e,{label,value}));
+    const stats=(e.facts??[]).filter(([label,value])=>explorerStatFilter(e,{label,value})&&keepPlainFact(e,label,level));
     for (const [label,key,unit] of [['Distance','distance','light-years'],['Width','width','light-years'],['Radius','radius','Sun radii'],['Surface temperature','temp','K'],['Brightness','light','Suns']]) {
       if(typeof e[key]==='number'&&!stats.some(pair=>pair[0]===label))stats.push([label,value(e[key])+' '+unit]);
     }
@@ -301,6 +314,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     ...Object.values(articles).filter(e=>e.artOnly||e.atlasOnly).map(e=>({id:e.id,name:e.name,kind:e.kind??'Encyclopedia topic',aliases:e.aliases??[],region:e.region??'deep',category:categoryFor(e)})),
     ...starTypes.map(e=>({id:e.id,name:e.name,kind:'Star types guide',aliases:e.aliases??[],region:'learn',category:'star-types'})),
     {id:'',name:'Types of stars',kind:'Star types guide',aliases:['stellar classification','star types','spectral classes'],region:'learn',category:'star-types'},
+    ...COMPARE_SEARCH,
   ];
   const openObject = id => articles[id] && open(categoryFor(articles[id]),id);
   return {open,openObject,readLocation,searchExtras};

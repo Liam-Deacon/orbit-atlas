@@ -16,6 +16,8 @@ import { kit } from './art/kit.js';
 import { installAtlasMenu, renderPlaces, renderPlaceNavigation } from './ui/atlas-shell.js';
 import { renderExplorerDetails, explorerStatFilter } from './ui/explorer-details.js';
 import { TERRAIN } from './data/terrain.js';
+import { keepPlainFact } from './data/planet-metrics.js';
+import { renderMetricTiles, renderPuzzleLinks } from './ui/planet-compare.js';
 
 const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const sheetQuery = window.matchMedia('(max-width: 820px) and (orientation: portrait)');
@@ -227,13 +229,17 @@ function placePanel(entry) {
   const history = el('p', { class: 'history' }, content.history);
   const exhibit = entry.image ? explorerFigure(entry) : missionFigure(entry.id === 'moon' ? 'lunar-far-side' : entry.id, { compact: true });
   const note = entry.visualNote && el('p', { class: 'fine' }, entry.visualNote);
+  const open = (category, id) => encyclopedia.open(category, id);
+  const facts = content.facts.filter((fact) => explorerStatFilter(entry, fact) && keepPlainFact(entry, fact.label, state.level));
 
   return [
     panelHead({ kicker: entry.kind, title: entry.name, item: entry }),
     el('div', { class: 'panel__body' },
       entry.hypothetical && el('p', { class: 'idea' }, el('b', {}, 'Just an idea.'), ' Not proven, and not a real place to visit.'),
-      renderExplorerDetails(entry, content, { onPlace: visitObject, onEncyclopedia: (category,id) => encyclopedia.open(category,id) }),
+      renderExplorerDetails(entry, content, { onPlace: visitObject, onEncyclopedia: open }),
       el('p', { class: 'reading' }, content.text),
+      renderMetricTiles(entry.id, { level: state.level, open }),
+      renderPuzzleLinks(entry.id, { open }),
       content.evidence && el('aside', { class: 'science-note' }, el('h3', {}, 'Evidence and interpretation'), el('p', {}, content.evidence)),
       el('div', { class: 'panel__actions' },
         listenButton(),
@@ -242,7 +248,7 @@ function placePanel(entry) {
         entry.id === 'moon' && el('button', { type: 'button', class: 'button', onclick: () => encyclopedia.open('science','moon-formation') }, 'Compare Moon formation theories'),
         story && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'story' }, onclick: () => navigate({ mode: 'story', id: story.id, step: 0 }) }, icon('book'), el('span', {}, story.name)),
         entry.id === 'earth' && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'ride' }, onclick: () => navigate({ mode: 'ride' }) }, icon('orbit'), el('span', {}, 'Ride Earth'))),
-      el('dl', { class: 'facts' }, content.facts.filter(fact => explorerStatFilter(entry, fact)).map((fact) => el('div', {}, el('dt', {}, fact.label), el('dd', {}, fact.value)))),
+      facts.length > 0 && el('dl', { class: 'facts' }, facts.map((fact) => el('div', {}, el('dt', {}, fact.label), el('dd', {}, fact.value)))),
       exhibit && el('details', { class: 'grownups' }, el('summary', {}, 'See an observation'), exhibit),
       family.length > 0 && el('div', { class: 'family' }, el('h3', {}, 'Nearby'), el('div', { class: 'chips' }, family.map((item) => placeButton(item, 'chip', () => visitObject(item.id))))),
       little
@@ -595,7 +601,7 @@ function start() {
   ui['tab-ride'].append(icon('orbit'), el('span', {}, 'Ride Earth'));
 
   const on = (id, action) => ui[id].addEventListener('click', action);
-  installAtlasMenu({ home: () => navigate({mode:'hero'}), encyclopedia: () => encyclopedia.open('planets'), places: openPlaces, about: openAbout });
+  installAtlasMenu({ home: () => navigate({mode:'hero'}), encyclopedia: () => encyclopedia.open('planets'), compare: () => encyclopedia.open('compare'), places: openPlaces, about: openAbout });
   on('hero-ride', () => navigate({ mode: 'ride' }));
   on('hero-meet', () => navigate({ mode: 'place', id: 'earth' }));
   on('tab-solar', () => navigate({ mode: 'overview', region: 'solar' }));

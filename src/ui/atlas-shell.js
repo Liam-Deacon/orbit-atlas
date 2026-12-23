@@ -13,7 +13,7 @@ const FILTERS = [
   ['all', 'All'], ['solar', 'Solar System'], ['deep', 'Deep Space'], ['learn', 'Guides'],
 ];
 
-export function installAtlasMenu({ home, encyclopedia, places, about, reset = () => document.getElementById('reset').click() }) {
+export function installAtlasMenu({ home, encyclopedia, compare, places, about, reset = () => document.getElementById('reset').click() }) {
   const toggle = document.getElementById('atlas-toggle');
   const menu = document.getElementById('atlas-menu');
   const scrim = document.getElementById('atlas-scrim');
@@ -37,7 +37,7 @@ export function installAtlasMenu({ home, encyclopedia, places, about, reset = ()
     event.preventDefault();
     close({ returnFocus: true });
   });
-  for (const [id, action] of Object.entries({ home, 'atlas-places': places, 'atlas-encyclopedia': encyclopedia, 'atlas-about': about, 'atlas-reset': reset })) {
+  for (const [id, action] of Object.entries({ home, 'atlas-places': places, 'atlas-encyclopedia': encyclopedia, 'atlas-compare': compare, 'atlas-about': about, 'atlas-reset': reset })) {
     document.getElementById(id).addEventListener('click', () => {
       close({ returnFocus: true });
       action();
