@@ -456,3 +456,18 @@ export function installAmbientMusic(menu, options = {}) {
   menu.append(el('div', { class: 'music', role: 'group', 'aria-label': 'Sound' }, toggle, level, alert));
   return music;
 }
+
+/** Always-visible, opt-in sound button; it reflects the same engine as the settings. */
+export function installMusicQuickToggle(music, button) {
+  if (!button) return;
+  button.addEventListener('click', () => music.toggle());
+  music.watch(() => {
+    const on = isOn(music);
+    button.hidden = music.status === 'unsupported';
+    button.setAttribute('aria-pressed', String(on));
+    const label = music.status === 'blocked' ? 'Resume space music' : on ? 'Turn off space music' : 'Play space music';
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', label);
+    button.textContent = on ? '♫' : '♪';
+  });
+}

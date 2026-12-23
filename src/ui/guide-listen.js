@@ -4,7 +4,7 @@
 //
 // The microphone is used after a press and a fresh check, never before. Atlas
 // gets words, not sound. The words go into the question box for the person to
-// change and send. Nothing is sent, searched or kept from here.
+// change and send by default. An explicit spoken-turn option can submit locally. Nothing is sent to an external service, searched or kept from here.
 
 import { el } from './dom.js';
 
@@ -229,7 +229,7 @@ export function createGuideListening({
  * The microphone button for a question box: { element, destroy }.
  * `field` is the box people already type in. Its form is never submitted from here.
  */
-export function createTalkControls(listening, { field, onWords = () => {} }) {
+export function createTalkControls(listening, { field, onWords = () => {}, isAutomatic = () => false }) {
   const take = (words) => {
     const typed = field.value.trim();
     const text = typed ? `${typed} ${words}` : words;
@@ -240,7 +240,7 @@ export function createTalkControls(listening, { field, onWords = () => {} }) {
       field.focus();
       field.setSelectionRange?.(field.value.length, field.value.length);
     }
-    onWords(field.value);
+    onWords(isAutomatic() ? words : field.value);
   };
 
   const main = el('button', {
@@ -261,7 +261,7 @@ export function createTalkControls(listening, { field, onWords = () => {} }) {
   const pack = el('div', { class: 'guide-talk__pack' }, packText,
     el('button', { type: 'button', class: 'button button--quiet', onclick: () => { listening.install(); field.focus(); } }, 'Download language pack')); // Typing works while it downloads.
   const privacy = el('p', { class: 'guide-talk__privacy' },
-    'Your browser turns your voice into words on this device. Atlas does not keep the sound, and waits for you to send the words. Leave out names and private details.');
+    'Your browser turns your voice into words on this device. Atlas does not keep the sound. Normally you review and send the words; optional voice conversation asks automatically. Leave out names and private details.');
   const status = el('p', { class: 'guide-talk__status', role: 'status' });
   const element = el('div', { class: 'guide-talk' }, el('div', { class: 'guide-talk__actions' }, main, cancel), status, heard, pack, privacy);
 

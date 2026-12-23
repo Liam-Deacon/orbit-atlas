@@ -7,7 +7,7 @@ import { EVIDENCE, STORIES, getStory } from './data/stories.js';
 import { getBody } from './data/bodies.js';
 import { SPEEDS, TAU, describeSpeed, lapProgress, rideStats, turnBlur } from './lib/orbits.js';
 import { $, el, icon, orb } from './ui/dom.js';
-import { installAmbientMusic } from './ui/ambient-music.js';
+import { installAmbientMusic, installMusicQuickToggle } from './ui/ambient-music.js';
 import { musicSettings } from './ui/music-settings.js';
 import './ui/ambient-music.css';
 import { FlatView } from './ui/flat-view.js';
@@ -24,6 +24,8 @@ import { createGuideResearch } from './lib/guide-research.js';
 import { installGuide } from './ui/guide.js';
 import { createGuideVoice } from './ui/guide-voice.js';
 import { createGuideListening } from './ui/guide-listen.js';
+import { createAudioTour } from './ui/audio-tour.js';
+import { audioTour } from './data/audio-tours.js';
 import { createObjectVoice, describeObject } from './ui/guide-object-voice.js';
 import './ui/guide.css';
 import './ui/guide-extras.css';
@@ -65,12 +67,14 @@ let lastHud = 0;
 let guide = null;
 
 const music = installAmbientMusic(document.getElementById('atlas-menu'));
+installMusicQuickToggle(music, document.getElementById('music-quick'));
 
 // One reading voice for the whole atlas, so its settings and its consent rule hold everywhere.
 // Three kinds of button share it: replies in the guide, the thing on show, and pins and pages.
 const guideVoice = createGuideVoice();
 const chooseVoice = () => guide.chooseVoice();
 const objectVoice = createObjectVoice(guideVoice, { onNeedsChoice: chooseVoice });
+const tourVoice = createAudioTour(guideVoice, { onNeedsChoice: chooseVoice });
 const voice = createVoiceHandoff(narratorFrom(guideVoice, { onNeedsChoice: chooseVoice }));
 // The microphone. It is only ever started by its own button in the guide.
 const listening = createGuideListening({ voice: guideVoice });
@@ -169,6 +173,7 @@ function describeRoute(route) {
 function navigate(route, { push = true, focusPanel = false } = {}) {
   hush();
   guide?.close(); // Also stops a summary or an outside search.
+  if (routeToHash(route) !== routeToHash(state.route)) guide?.clearSubject();
   points.clear({ silent: true });
   const hash = routeToHash(route);
   if (push && hash !== routeToHash(state.route)) {
@@ -306,11 +311,12 @@ function renderPanel() {
   }
 }
 
-function panelHead({ kicker, title, item, before, after }) {
+function panelHead({ kicker, title, item, before, after, audio }) {
   return el('div', { class: 'panel__head' },
     orb(item, 'orb--head'),
     el('div', { class: 'panel__title' }, el('p', { class: 'kicker' }, kicker), el('h2', { id: 'panel-title', tabindex: '-1' }, title)),
     el('div', { class: 'panel__nav' },
+      audio,
       before && el('button', { type: 'button', class: 'round round--small', 'aria-label': before.label, dataset: { key: 'before' }, onclick: before.go }, icon('back')),
       after && el('button', { type: 'button', class: 'round round--small', 'aria-label': after.label, dataset: { key: 'after' }, onclick: after.go }, icon('next')),
       el('button', { type: 'button', class: 'round round--small', 'aria-label': 'Close information', dataset: { key: 'close' }, onclick: closePanel }, icon('close'))));
@@ -350,8 +356,11 @@ function placePanel(entry) {
   const open = (category, id) => encyclopedia.open(category, id);
   const facts = content.facts.filter((fact) => explorerStatFilter(entry, fact) && keepPlainFact(entry, fact.label, state.level));
 
+  const tourLevel = state.level;
+  tourVoice.show({ id: entry.id + ":" + tourLevel, name: entry.name, load: () => audioTour(entry, tourLevel) });
   return [
-    panelHead({ kicker: entry.kind, title: entry.name, item: entry }),
+    panelHead({ kicker: entry.kind, title: entry.name, item: entry, audio: tourVoice.trigger }),
+    tourVoice.controls,
     el('div', { class: 'panel__body' },
       entry.hypothetical && el('p', { class: 'idea' }, el('b', {}, 'Just an idea.'), ' Not proven, and not a real place to visit.'),
       renderExplorerDetails(entry, content, { onPlace: visitObject, onEncyclopedia: open, onPoint: (id) => points.open(id) }),
@@ -584,7 +593,7 @@ function openAbout() {
       el('ul', {},
         el('li', {}, 'Searching outside the atlas sends your search words to NASA’s image library and Wikipedia, and to Crossref in Science mode. It happens when you press Search, or by itself if you switch that on. Like any website, they can see your internet address.'),
         el('li', {}, 'An online reading voice may send the words it reads to a speech service. The atlas uses a voice on this device if there is one. If there is not, every Listen button stays silent until you agree to that voice.'),
-        el('li', {}, 'Asking by voice appears only if your browser can turn speech into words on this device. The microphone is off until you press the button, and the sound is not kept. Your browser may offer to download a language pack first.'),
+        el('li', {}, 'Asking by voice appears only if your browser can turn speech into words on this device. The microphone is off until you press the button, and Atlas does not keep the sound. By default you review the transcript; optional spoken turns ask and read back a local answer automatically, one press per turn. Spoken turns do not automatically search outside the atlas. Your browser may offer to download a language pack first.'),
         el('li', {}, 'A model for AI summaries is downloaded by your browser from its maker. The summaries are written on this device.')),
       el('p', {}, 'Links to sources open other websites, which have their own rules.'),
       el('p', {}, 'Sources and image credits are linked throughout the atlas. Orbit Atlas is not made or endorsed by NASA. The 3D view uses Three.js.')));
@@ -759,7 +768,7 @@ function start() {
   ui['tab-ride'].append(icon('orbit'), el('span', {}, 'Ride Earth'));
 
   const on = (id, action) => ui[id].addEventListener('click', action);
-  installAtlasMenu({ home: () => navigate({mode:'hero'}), ask: () => guide.open(), encyclopedia: () => encyclopedia.open('planets'), compare: () => encyclopedia.open('compare'), timelapse: () => openLapse('solar-system'), places: openPlaces, about: openAbout });
+  installAtlasMenu({ home: () => navigate({mode:'hero'}), ask: () => guide.open(state.route.mode === 'place' ? {topicId: state.route.id} : state.route.mode === 'ride' ? {topicId: 'earth'} : null), encyclopedia: () => encyclopedia.open('planets'), compare: () => encyclopedia.open('compare'), timelapse: () => openLapse('solar-system'), places: openPlaces, about: openAbout });
   on('hero-ride', () => navigate({ mode: 'ride' }));
   on('hero-meet', () => navigate({ mode: 'place', id: 'earth' }));
   on('hero-lapse', () => openLapse('solar-system'));

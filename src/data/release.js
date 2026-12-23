@@ -3,8 +3,12 @@ export const BUILD = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'local';
 
 // Update these alongside package.json for each approved public release.
 export const RELEASE = Object.freeze({
-  version: '1.1.0', date: '2026-12-23', name: 'Cosmic Origins',
+  version: '1.2.0', date: '2026-12-23', name: 'Voices of the Cosmos',
   changes: Object.freeze([
+    'Open an audio tour beside a destination title. Pause, skip and replay chapters, with estimated progress and source links.',
+    'Discover fourteen extended narrations for seven worlds in the youngest and Science reading modes. Other destinations have shorter sourced highlights.',
+    'Start or pause the soundtrack from the header. Music quietens while the guide speaks or listens.',
+    'Try optional spoken questions and automatic read-aloud answers with supported on-device speech recognition. Tap for each question; typed questions are always available.',
     'Compare planetary days, years, sizes and temperatures, with explanations and ranked tables.',
     'Explore the early universe, star nurseries and unusual planetary systems through illustrated journeys.',
     'Play three 3D time-lapses: how the Solar System formed, and Earth and the Moon through time.',

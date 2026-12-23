@@ -356,3 +356,84 @@ test('no text is too long to be read to its end', () => {
   }
   for (const [name, text] of texts) assert.ok(text.length > 20 && text.length <= LIMIT, `${name}: ${text.length} characters`);
 });
+
+test('the top music button and chaptered object audio share the existing engines', { skip }, async () => {
+  globalThis.location.hash = '#earth';
+  page.fire(globalThis, 'popstate');
+  // Existing consent tests set a specific voice; selecting a new one is not necessary.
+  const quick = $('#music-quick');
+  assert.ok(quick);
+  assert.equal(quick.getAttribute('aria-pressed'), 'true');
+  const tour = $('#panel').querySelector('.panel__head .audio-tour__trigger');
+  assert.ok(tour);
+  press(tour);
+  assert.equal($('#panel').querySelector('.audio-tour').hidden,false);
+  assert.ok(page.speech.now);
+  assert.equal(musicLevel(),0.22);
+  press(buttonNamed('Pause', $('#panel').querySelector('.audio-tour')));
+  assert.equal(page.speech.now,null);
+  press(buttonNamed('Play', $('#panel').querySelector('.audio-tour')));
+  assert.ok(page.speech.now);
+  globalThis.location.hash = '#moon';
+  page.fire(globalThis, 'popstate');
+  assert.equal(page.speech.now,null);
+  assert.equal(musicLevel(),1);
+  assert.equal($('#music-quick').getAttribute('aria-pressed'),'true');
+});
+
+test('opt-in spoken turns answer aloud without auto-restarting or making a web request', { skip }, async () => {
+  openGuide();
+  fold().open = true;
+  const option = fold().querySelector('input[type="checkbox"]');
+  assert.ok(option);
+  option.checked = true;
+  const before = turns();
+  const sent = requests.length;
+  await startListening();
+  const count = mics.length;
+  mic().emit('result', { results:[[{transcript:'Why is Mars red?'}]] });
+  press(buttonNamed('Finish', fold()));
+  mic().emit('end');
+  await settle();
+  assert.equal(turns(), before+1);
+  assert.ok(page.speech.now);
+  assert.equal(mics.length,count);
+  assert.equal(requests.length,sent);
+  press(buttonNamed('Close Ask the Atlas'));
+  await settle();
+  assert.equal(page.speech.now,null);
+  assert.equal(option.checked,false);
+});
+
+test('spoken lunar follow-up is grounded and a new destination resets the topic', { skip }, async () => {
+  globalThis.location.hash = '#moon';
+  page.fire(globalThis, 'popstate');
+  openGuide();
+  fold().open = true;
+  fold().querySelector('input[type="checkbox"]').checked = true;
+  const count = requests.length;
+  async function say(question) {
+    await startListening();
+    const micCount = mics.length;
+    mic().emit('result', {results:[[{transcript:question}]]});
+    press(buttonNamed('Finish',fold()));
+    mic().emit('end');
+    await settle();
+    assert.equal(mics.length,micCount,'no feedback restart');
+    assert.ok(page.speech.now,'answer is spoken');
+    return guide().querySelectorAll('.guide__turn').at(-1).textContent;
+  }
+  assert.match(await say('Why are there dark patches on the Moon?'), /lava/i);
+  assert.match(await say('Are they wet?'), /not wet seas/i);
+  assert.equal(requests.length,count);
+  press(buttonNamed('Close Ask the Atlas'));
+  await settle();
+  globalThis.location.hash = '#saturn';
+  page.fire(globalThis,'popstate');
+  openGuide();
+  ask('What is it made of?');
+  const result=guide().querySelectorAll('.guide__turn').at(-1).textContent;
+  assert.match(result,/Saturn/i);
+  assert.doesNotMatch(result,/“It” means Moon|Following on from Moon/i);
+  press(buttonNamed('Close Ask the Atlas'));
+});

@@ -75,7 +75,7 @@ Single-key shortcuts work while the 3D view has focus, so they do not get in the
 - In **All places**, the up and down arrows move between the search box and the results. Closing it returns focus to the button that opened it.
 - If the device asks for reduced motion, the app starts paused and moves between places without flying. **Calm motion** in the About window does the same.
 - Without WebGL 2, or if the graphics context is lost, a 2D view takes over with the same places, text, stories and navigation.
-- **Listen** reads the text aloud: places, story steps, time-lapse stages, points of interest, Life on Earth and answers. All of them use one voice, so only one thing is read at a time, and the settings in **Ask the Atlas** apply to all. A voice on this device is used if there is one. An online voice, or one the browser cannot place, stays silent until you agree to it. Moving to another place stops it.
+- **Listen** reads the text aloud: places, story steps, time-lapse stages, points of interest, Life on Earth and answers. All of them use one voice, so only one thing is read at a time, and the settings in **Ask the Atlas** apply to all. A voice on this device is used if there is one. An online voice, or one the browser cannot place, stays silent until you agree to it. Moving to another place stops it. The title Audio tour button adds chapter-by-chapter narration where available, with an estimated duration and chapter replay/skip; shorter sourced drafts are labelled by their actual duration.
 
 ## Limitations
 
@@ -310,7 +310,7 @@ This is optional and stays folded away. When the atlas has no answer the box ope
 
 - Questions are not saved or put in the address. The last 12 turns stay in memory until you press Clear or leave the page.
 - Nothing is sent unless you search outside the atlas or choose an online reading voice. The sites you search see your words and your internet address. An online voice may send the words it reads to a speech service.
-- You can ask a question by voice if your browser can turn speech into words on your device. Atlas checks this each time and does not keep the sound. The microphone turns on only when you press **Ask by voice**, and there is no online fallback. The words wait in the question box for you to send. See [docs/guide-listening.md](docs/guide-listening.md).
+- You can ask a question by voice if your browser can turn speech into words on your device. Atlas checks this each time and does not keep the sound. The microphone turns on only when you press **Ask by voice**, and there is no online fallback. By default the words wait in the question box for you to send. If you explicitly enable spoken turns, each deliberate microphone press submits a local question and reads its answer. No automatic outside search is made for spoken turns. See [docs/guide-listening.md](docs/guide-listening.md).
 - The page's security policy allows connections only to this site and the three search services. A test keeps that list and the code in step.
 
 ### Optional summaries from the browser's own model

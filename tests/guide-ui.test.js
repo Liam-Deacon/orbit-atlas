@@ -438,7 +438,7 @@ test('the page has the menu entry the controller expects', async () => {
   const [html, main, shell] = await Promise.all(['index.html', 'src/main.js', 'src/ui/atlas-shell.js'].map((file) => readFile(file, 'utf8')));
   assert.match(html, /id="atlas-ask"/);
   assert.match(shell, /'atlas-ask': ask/);
-  assert.match(main, /ask: \(\) => guide\.open\(\)/);
+  assert.match(main, /ask: \(\) => guide\.open\(state\.route\.mode === 'place'/);
   assert.match(main, /import '\.\/ui\/guide\.css'/);
 });
 

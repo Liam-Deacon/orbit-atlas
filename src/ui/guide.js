@@ -128,10 +128,26 @@ export function installGuide({
     id: 'guide-question', type: 'text', maxlength: MAX_QUESTION, autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send',
     placeholder: 'Ask about space, Earth or dinosaurs', 'aria-describedby': 'guide-privacy',
   });
+  // Optional turn-taking voice mode. Each turn still requires an intentional mic press.
+  // No automatic outside search is performed with recognized speech.
+  const spokenTurn = listening?.state.supported && voice && el('input', {type:'checkbox', autocomplete:'off'});
+  const spokenTurnLabel = spokenTurn && el('label', { class:'guide-talk__privacy' }, spokenTurn, ' Ask and read the answer automatically (one microphone press per turn)');
+  const receiveWords = (words) => {
+    if (!spokenTurn?.checked || !dialog.open || !clean(words)) return;
+    if (!voice.state.available || voice.state.needsChoice) { chooseVoice(); return; }
+    input.value = '';
+    ask(words, { voiceTurn:true });
+  };
   // Folding this away turns the microphone off, so it is never on without its sign and Stop button.
   const talkFold = listening?.state.supported && el('details', { class: 'grownups guide__talk', ontoggle: () => { if (!talkFold.open) listening.cancel(); } },
-    el('summary', {}, 'Ask by voice (optional)'), createTalkControls(listening, { field: input }).element);
-  const log = el('div', { class: 'dialog__body guide__log', role: 'region', 'aria-label': 'Conversation', tabindex: '0' }, intro, answers, outside, voiceFold, talkFold);
+    el('summary', {}, 'Ask by voice (optional)'), spokenTurnLabel, createTalkControls(listening, { field: input, onWords: receiveWords, isAutomatic: () => Boolean(spokenTurn?.checked) }).element);
+  // Many phone/tablet browsers cannot certify that Web Speech recognition is local.
+  // Do not fall back silently to a network recognition service. Device keyboard
+  // dictation is controlled by the OS, not Atlas; explain that distinction.
+  const talkUnavailable = listening && !listening.state.supported && el('details', {class:'grownups guide__talk'},
+    el('summary',{},'Ask by voice (optional)'),
+    el('p',{class:'guide-talk__privacy'},'Private in-app listening is unavailable on this browser. You can still type a question and hear the answer. Your keyboard may offer dictation, subject to your device’s privacy settings.'));
+  const log = el('div', { class: 'dialog__body guide__log', role: 'region', 'aria-label': 'Conversation', tabindex: '0' }, intro, answers, outside, voiceFold, talkFold, talkUnavailable);
 
   /** Says what leaves the device, and changes as soon as that does. */
   function drawPrivacy() {
@@ -247,7 +263,7 @@ export function installGuide({
     ask(input.value, { typed: true });
   }
 
-  function ask(question, { from = context, wide = false, typed = false } = {}) {
+  function ask(question, { from = context, wide = false, typed = false, voiceTurn = false } = {}) {
     if (!clean(question)) {
       input.focus();
       return;
@@ -267,8 +283,9 @@ export function installGuide({
     else turn.heading.focus({ preventScroll: true });
     turn.node.scrollIntoView({ block: 'start' });
     announce(answer);
-    offerOutside(answer);
-    voice?.readReply(spoken(answer), { owner: turn.voice?.owner }); // Silent unless "Read replies aloud" is on.
+    offerOutside(answer, { search: !voiceTurn });
+    if (voiceTurn) voice?.readConversation(spoken(answer), { owner: turn.voice?.owner });
+    else voice?.readReply(spoken(answer), { owner: turn.voice?.owner }); // Silent unless "Read replies aloud" is on.
   }
 
   function drop(turn) {
@@ -526,7 +543,7 @@ export function installGuide({
   /** `page` is the encyclopedia page it was opened from, so "it" can mean that page. */
   function open(page = null) {
     ready();
-    const topic = page && topicOnPage(guide, page.category, page.id);
+    const topic = page?.topicId ? guide.content.topics.get(page.topicId) : page && topicOnPage(guide, page.category, page.id);
     if (topic) {
       context = contextFor(guide, topic.id);
       suggestFor = topic.id;
@@ -551,6 +568,7 @@ export function installGuide({
   }
 
   dialog.addEventListener('close', () => {
+    if (spokenTurn) spokenTurn.checked = false;
     stopWork();
     viewport?.removeEventListener('resize', fit);
     viewport?.removeEventListener('scroll', fit);
@@ -562,6 +580,7 @@ export function installGuide({
     open,
     close,
     chooseVoice,
+    clearSubject() { context = null; suggestFor = null; },
     narratorChanged,
     levelChanged() {
       mode.value = getLevel();

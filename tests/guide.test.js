@@ -249,3 +249,16 @@ test('new articles and timelines are found without editing the guide', () => {
   assert.notEqual(answerQuestion(more, 'What is Quibble?', { level: 'junior' }).kind, 'answer', 'an entry without a real source is never quoted');
   assert.deepEqual(toSources([['A', 'http://x.example'], ['B', 'nonsense'], { label: 'C', href: 'https://c.example/' }, null]), [{ title: 'C', url: 'https://c.example/' }]);
 });
+
+test('a lunar maria question and follow-up return grounded non-water answers', () => {
+  for (const {id:level} of LEVELS) {
+    const initial=ask('Why are there dark patches on the Moon?', {level,context:contextFor(guide,'moon')});
+    const following=ask('Are they wet?', {level,context:initial.context});
+    assert.equal(initial.kind,'answer',level);
+    assert.match(initial.passages[0].quote,/lava/);
+    assert.equal(following.kind,'answer',level);
+    assert.equal(following.followsFrom,'Moon');
+    assert.match(following.passages[0].quote,/not wet seas/);
+    assert.ok(following.sources.length,level);
+  }
+});

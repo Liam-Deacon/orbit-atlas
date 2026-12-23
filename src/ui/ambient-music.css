@@ -37,3 +37,15 @@
 .soundtrack__about, .soundtrack__time { color: var(--muted); font-size: 0.86rem; }
 .soundtrack__time { text-align: right; font-variant-numeric: tabular-nums; }
 @media (hover: hover) { .soundtrack button:hover:enabled { background: rgba(92, 160, 255, 0.2); } }
+
+/* A clear, compact soundtrack control, without another toolbar row. */
+.music-quick { min-width: 44px; width: 44px; height: 44px; flex: 0 0 44px; font-size: 1.35rem; }
+.music-quick[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
+@media(max-width: 350px) { .top .brand__mark { width: 20px; height: 20px; } .top .brand__chevron { display:none; } }
+.audio-tour__trigger { color: var(--amber); }
+.audio-tour { background: rgba(120,165,240,.12); border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 0 12px 10px; display: grid; gap: 6px; min-width:0; }
+.audio-tour[hidden] { display:none; }
+.audio-tour progress { width: 100%; accent-color: var(--amber); }
+.audio-tour select { width:100%; min-height:44px; background:var(--navy); color:inherit; border:1px solid var(--line); border-radius:9px; padding: 6px; }
+.audio-tour__controls { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px; }
+.audio-tour__controls button { min-height:44px; padding: 0 5px; justify-content:center; }

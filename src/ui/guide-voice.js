@@ -101,25 +101,37 @@ export function createGuideVoice({ view = globalThis.window, language = 'en' } =
   /** True while the only voice to use could send words away and nobody has agreed to that. */
   const needsChoice = () => Boolean(chosen) && chosen.place !== 'device' && chosen.id !== wanted;
 
-  function start(text, owner) {
-    const parts = chosen && !needsChoice() ? speechParts(text) : [];
-    if (!parts.length) return false;
+  function start(text, owner, { chapters, fromPart = 0, profile } = {}) {
+    const parts = chosen && !needsChoice() ? (chapters ? chapters.flatMap((chapter, chapterIndex) => speechParts(chapter.text).map(part => ({ part, chapterIndex }))) : speechParts(text).map(part => ({ part, chapterIndex: 0 }))) : [];
+    if (!parts.length || fromPart < 0 || fromPart >= parts.length) return false;
     voice.stop();
     if (synth.speaking || synth.pending) synth.cancel(); // The page's Listen button shares this queue.
     problem = '';
-    const mine = { voiceId: chosen.id, owner, utterances: [] };
+    const mine = { voiceId: chosen.id, owner, utterances: [], progress: chapters ? { total: parts.length, completed: fromPart, chapter: parts[fromPart].chapterIndex } : null };
     const finish = (message = '') => {
       if (session !== mine) return;
       session = null;
       problem = message;
       tell();
     };
-    mine.utterances = parts.map((part, index) => {
+    mine.utterances = parts.slice(fromPart).map(({ part }, index) => {
       const utterance = new view.SpeechSynthesisUtterance(part);
       utterance.voice = chosen.raw;
       utterance.lang = chosen.lang;
       Object.assign(utterance, settings);
-      utterance.addEventListener('end', () => { if (index === parts.length - 1) finish(); });
+      if (profile) {
+        utterance.rate = clamp(settings.rate * profile.pace, RANGES.rate, settings.rate);
+        utterance.pitch = clamp(settings.pitch * profile.pitch, RANGES.pitch, settings.pitch);
+      }
+      utterance.addEventListener('end', () => {
+        if (session !== mine) return;
+        const completed = fromPart + index + 1;
+        if (mine.progress) {
+          mine.progress = { total: parts.length, completed, chapter: parts[Math.min(completed, parts.length - 1)].chapterIndex };
+          tell();
+        }
+        if (completed === parts.length) finish();
+      });
       utterance.addEventListener('error', ({ error }) => {
         if (session !== mine) return;
         const stopped = error === 'canceled' || error === 'interrupted';
@@ -147,6 +159,7 @@ export function createGuideVoice({ view = globalThis.window, language = 'en' } =
         available: Boolean(chosen),
         speaking: Boolean(session),
         owner: session?.owner ?? null,
+        progress: session?.progress ?? null,
         voices: voices.map(({ id, name, lang, place, label }) => ({ id, name, lang, place, label })),
         voiceId: chosen?.id ?? null,
         place: chosen?.place ?? null, // 'device', 'unknown' or 'remote'
@@ -160,6 +173,14 @@ export function createGuideVoice({ view = globalThis.window, language = 'en' } =
     /** Call from a click or key handler. Returns whether speech began. */
     speak(text, { owner = null } = {}) {
       return isTapping() && start(text, owner);
+    },
+    /** A user-started chapter queue is continuous; no new permission is needed between chapters. */
+    speakTour(chapters, { owner = null, fromPart = 0, profile } = {}) {
+      return isTapping() && start('', owner, { chapters, fromPart, profile });
+    },
+    /** A turn from the explicit auto-ask voice mode; same chosen-voice consent rule. */
+    readConversation(text, { owner = null } = {}) {
+      return hasTapped() && start(text, owner);
     },
     /** Call for each finished reply. Silent unless a person switched on auto-read. */
     readReply(text, { owner = null } = {}) {

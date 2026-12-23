@@ -36,7 +36,7 @@ Keep these when changing the code:
 - **Call `hush()` on navigation.** The modules stop by themselves on `popstate`, `hashchange` and `pagehide`, and the microphone when the tab is hidden. Atlas also uses `history.pushState`, which fires no event.
 - **Make `objectVoice` once and call `show()` on every render.** It returns the same element each time, so redrawing the panel does not interrupt speech. A different place or reading level does. It takes any `{ id, name, text }`.
 - **Do not auto-read over a question.** A search can finish late, so `guide.js` skips `voice.readReply()` while `listening.state.active`.
-- **Leave sending to the person.** `onWords(text)` is available if the page needs to know that the box changed. Do not search or send from it.
+- **Leave sending to the person by default.** Only the explicitly enabled spoken-turn option may submit a question to local retrieval and read back the answer. No outside search or automatic microphone restart from a spoken turn.
 
 ## When the microphone can turn on
 
@@ -63,14 +63,14 @@ The person's own kind of English is tried first, then `en-US`.
 
 - There is no online fallback. Any error ends the attempt.
 - Atlas never receives or stores sound. It gets words from the browser and holds them only until they reach the question box.
-- Words are added after anything already typed. They are not sent until the person sends them.
+- Words are added after anything already typed by default. The explicitly enabled spoken-turn option submits the recognized words locally, and reads the answer; the microphone never restarts by itself. No external search is triggered automatically.
 - Downloading a language pack does use the internet. The browser gets it from its maker.
 - "On this device" is the browser's promise. Atlas asks for it and checks the setting, but cannot inspect how the browser keeps it.
 - If any of this changes, change the About window and the README as well.
 
 ## Limitations
 
-- **Not tried with a real microphone or browser.** The behaviour follows the public documentation as remembered. Test it by hand before release.
+- **Not tried with a real microphone or browser.** The automated tests use a simulated browser, voice and microphone. Test it by hand before release.
 - **Few browsers support this today**, so many people will only see the typed box.
 - Space names are often misheard, which is why the words can be edited.
 - A page that sends a `Permissions-Policy` header, or is shown inside another site's frame, may need to allow the microphone and on-device speech recognition.
@@ -83,3 +83,7 @@ The person's own kind of English is tried first, then `en-US`.
 4. Start listening, then move to another place, and then try switching tabs. The browser's microphone sign should go away each time.
 5. Refuse the microphone. A message appears and typing still works.
 6. Press **Listen to…** while listening. The microphone turns off before Atlas speaks.
+7. On an eligible desktop Chrome device, load the local language pack and select a confirmed on-device voice. Load the Atlas, disconnect the network, start the Moon audio tour, pause, replay a chapter and skip. Confirm music ducks and returns.
+8. Enable spoken turns. Ask “Why are there dark patches on the Moon?” and then “Are they wet?” with a separate intentional press each time. Verify the answers are sourced and say they are cooled lava, not wet seas. Confirm speech is never transcribed by Atlas itself.
+9. Close the guide, navigate to Saturn and reopen. Ask “What is it made of?” Expect Saturn context, not Moon. Test typed fallback, visible Stop control and tab hiding.
+10. On iPhone/iPad Safari and a small Android viewport, confirm source narration, controls and music work or clearly indicate unavailable voice; speech recognition and optional local model availability are separate from playback.
