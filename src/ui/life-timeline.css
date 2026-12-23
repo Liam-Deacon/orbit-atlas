@@ -1,0 +1,35 @@
+/* Life on Earth timeline. Evidence badges and buttons reuse the shared styles. */
+.life-scale { margin:.9rem 0 1.1rem; }
+.life-scale__bar { position:relative; height:22px; overflow:hidden; border-radius:99px; background:#1b2c49; }
+.life-scale__bar i { position:absolute; top:0; bottom:0; min-width:3px; background:rgba(143,220,255,.24); }
+.life-scale__bar i.is-current { z-index:1; min-width:7px; background:#ffc77b; }
+.life-scale__ends { display:flex; justify-content:space-between; margin-top:.3rem; color:#c4d7f3; font-size:.8rem; }
+.life-scale figcaption { margin-top:.25rem; color:#c4d7f3; font-size:.84rem; line-height:1.45; }
+
+.life-list { display:grid; gap:.5rem; margin:1rem 0 1.3rem; padding:0; list-style:none; }
+.life-list button {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.3rem .9rem; width:100%; min-height:60px;
+  padding:.6rem .9rem; border:1px solid var(--line); border-radius:16px; background:rgba(120,165,240,.09); text-align:left;
+}
+.life-list i { display:grid; place-items:center; width:32px; height:32px; border:2px solid #8fdcff; border-radius:50%; font-style:normal; font-weight:800; }
+.life-list small, .life-pins small, .life-coast small { display:block; color:#c4d7f3; font-size:.84rem; font-weight:500; line-height:1.4; }
+.life-list em { font-size:.84rem; font-style:normal; }
+.life-coast { display:grid; justify-items:start; width:100%; padding-block:.6rem; text-align:left; }
+.life-coast.button--amber small { color:inherit; }
+
+.atlas-library .life-when { margin-bottom:.2rem; }
+.atlas-library .listen { margin:.7rem 0 0; }
+.life-jump { display:block; margin-bottom:1rem; }
+.life-pins { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap:.5rem; margin:.6rem 0 1.1rem; }
+.life-pins .button { display:grid; justify-items:start; padding-block:.55rem; text-align:left; }
+.life-reasons { display:grid; gap:.6rem; margin:.9rem 0; }
+.life-reasons div { padding:.7rem .9rem; border-radius:14px; background:rgba(120,165,240,.1); }
+.life-reasons dt { color:#a9ecff; font-weight:750; }
+.life-reasons dd { margin:.15rem 0 0; line-height:1.55; }
+.life-caution { margin:.9rem 0; padding:.2rem 1rem .8rem; border-left:4px solid #ffc77b; border-radius:0 14px 14px 0; background:rgba(255,199,123,.1); }
+
+@media (hover:hover) { .life-list button:hover { background:rgba(92,160,255,.24); } }
+@media (max-width:560px) {
+  .life-list button { grid-template-columns:auto minmax(0,1fr); }
+  .life-list em { grid-column:2; }
+}

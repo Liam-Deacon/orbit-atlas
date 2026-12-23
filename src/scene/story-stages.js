@@ -201,7 +201,7 @@ export function createMoonStory(ctx) {
   };
 }
 
-function createDebris(ctx) {
+export function createDebris(ctx) {
   const random = createRandom(4500);
   const count = ctx.low ? 2200 : 5200;
   const orbit = new Float32Array(count * 4);

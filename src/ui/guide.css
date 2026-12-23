@@ -32,7 +32,7 @@
 .guide__chip { font-size: 0.94rem; text-align: left; }
 .guide__link { min-height: 44px; color: #a6dafe; text-decoration: underline; }
 
-.guide__outside, .guide__voice { margin-top: 12px; }
+.guide__outside, .guide__voice, .guide__talk { margin-top: 12px; }
 .guide__answers:not(:empty) + .guide__outside, .guide__answers:not(:empty) + .guide__voice { margin-top: 22px; }
 .guide__model progress { width: 100%; accent-color: var(--amber); }
 .guide__generated { display: grid; gap: 8px; width: 100%; padding: 14px 16px; border: 2px dashed var(--amber); border-radius: 18px; line-height: 1.55; }

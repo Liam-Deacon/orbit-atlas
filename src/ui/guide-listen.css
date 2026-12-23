@@ -1,0 +1,20 @@
+/* Asking by voice, and the Listen button for each place. */
+
+.guide-talk, .guide-object-voice { display: grid; gap: 0.5rem; justify-items: start; min-width: 0; }
+.guide-talk__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* A steady mark while the microphone is on, so it does not rely on motion or on the words alone. */
+.guide-talk[data-phase="listening"] .guide-talk__actions .button:first-child::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  background: #ff6b5e;
+  box-shadow: 0 0 0 4px rgba(255, 107, 94, 0.28);
+}
+
+.guide-talk__heard { padding-left: 0.75rem; border-left: 3px solid var(--blue); overflow-wrap: anywhere; }
+.guide-talk__pack { display: grid; gap: 0.5rem; justify-items: start; padding: 0.8rem; border: 1px solid #374964; border-radius: 0.7rem; background: #0c1729; }
+.guide-talk__privacy, .guide-object-voice__notice { color: var(--muted); font-size: 0.88rem; }
+.guide-talk__status:empty, .guide-object-voice__notice:empty, .guide-object-voice__status:empty { display: none; }

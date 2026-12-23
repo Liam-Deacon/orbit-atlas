@@ -82,7 +82,7 @@
 .finder__card > .icon { width: 25px; color: #a9d9ff; }
 
 /* While the panel is open, nothing half-shows from behind its edge. */
-body:has(#places-dialog[open]) :is(.hero, .notice, .ride) { visibility: hidden; }
+body:has(#places-dialog[open]) :is(.hero, .notice, .ride, .poi-bar) { visibility: hidden; }
 
 /* Side-by-side layouts: stop short of an open information panel. */
 @media not all and (max-width: 820px) and (orientation: portrait) {

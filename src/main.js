@@ -7,8 +7,8 @@ import { EVIDENCE, STORIES, getStory } from './data/stories.js';
 import { getBody } from './data/bodies.js';
 import { SPEEDS, TAU, describeSpeed, lapProgress, rideStats, turnBlur } from './lib/orbits.js';
 import { $, el, icon, orb } from './ui/dom.js';
-import { createNarrator } from './ui/speech.js';
 import { installAmbientMusic } from './ui/ambient-music.js';
+import { musicSettings } from './ui/music-settings.js';
 import './ui/ambient-music.css';
 import { FlatView } from './ui/flat-view.js';
 import { missionFigure } from './ui/mission-photos.js';
@@ -23,15 +23,24 @@ import { renderMetricTiles, renderPuzzleLinks } from './ui/planet-compare.js';
 import { createGuideResearch } from './lib/guide-research.js';
 import { installGuide } from './ui/guide.js';
 import { createGuideVoice } from './ui/guide-voice.js';
+import { createGuideListening } from './ui/guide-listen.js';
+import { createObjectVoice, describeObject } from './ui/guide-object-voice.js';
 import './ui/guide.css';
 import './ui/guide-extras.css';
-import { RELEASE } from './data/release.js';
+import './ui/guide-listen.css';
+import { BUILD, RELEASE } from './data/release.js';
+import { TIME_LAPSES, getTimelapse, stepForChapter, timelapseAbout } from './data/timelapse.js';
+import { createTimelapse } from './ui/timelapse.js';
+import './ui/timelapse.css';
+import { DEFAULT_CHAPTER } from './data/points/index.js';
+import { installPoints } from './ui/points.js';
+import { createVoiceHandoff, narratorFrom } from './ui/voice-handoff.js';
 
 const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const sheetQuery = window.matchMedia('(max-width: 820px) and (orientation: portrait)');
 
 const ui = Object.fromEntries([
-  'scene', 'flat', 'labels', 'top', 'level', 'hero', 'hero-ride', 'hero-meet', 'ride', 'panel', 'deck', 'more',
+  'scene', 'flat', 'labels', 'top', 'level', 'hero', 'hero-ride', 'hero-meet', 'hero-lapse', 'ride', 'panel', 'deck', 'more',
   'pause', 'speed', 'console', 'tab-solar', 'tab-deep', 'tab-ride', 'dock', 'zoom-out', 'zoom-in', 'reset', 'notice', 'live', 'loader', 'progress',
   'places-dialog', 'about-dialog',
 ].map((id) => [id, document.getElementById(id)]));
@@ -56,14 +65,73 @@ let lastHud = 0;
 let guide = null;
 
 const music = installAmbientMusic(document.getElementById('atlas-menu'));
-const guideVoice = createGuideVoice(); // The guide's own voice. It shares the browser's speech queue.
-const duckMusic = () => music.setDucked(narrator.speaking || guideVoice.state.speaking);
-const narrator = createNarrator(() => {
-  updateListenButton();
+
+// One reading voice for the whole atlas, so its settings and its consent rule hold everywhere.
+// Three kinds of button share it: replies in the guide, the thing on show, and pins and pages.
+const guideVoice = createGuideVoice();
+const chooseVoice = () => guide.chooseVoice();
+const objectVoice = createObjectVoice(guideVoice, { onNeedsChoice: chooseVoice });
+const voice = createVoiceHandoff(narratorFrom(guideVoice, { onNeedsChoice: chooseVoice }));
+// The microphone. It is only ever started by its own button in the guide.
+const listening = createGuideListening({ voice: guideVoice });
+const duckMusic = () => music.setDucked(guideVoice.state.speaking || listening.state.active);
+guideVoice.watch(() => {
   duckMusic();
-  guide?.narratorChanged();
+  voice.sync();
 });
-guideVoice.watch(duckMusic);
+listening.watch(duckMusic);
+
+/** Stops reading aloud and turns the microphone off. Runs on every move to somewhere else. */
+function hush() {
+  guideVoice.stop();
+  listening.cancel();
+}
+
+// Pins on the globe and their panel. The hooks are listed in docs/points-and-life.md.
+const points = installPoints({
+  stage: $('.stage'),
+  canvas: ui.scene,
+  nameOf: (id) => getEntry(id)?.name ?? '',
+  getLevel: () => state.level,
+  isCalm: () => state.calm,
+  // A time-lapse has its own clock, and sets the scene's pause switch from it.
+  time: {
+    isPaused: () => (timelapse.active ? timelapse.still : state.paused),
+    setPaused: (paused) => (timelapse.active ? timelapse.hold(paused) : setPaused(paused)),
+  },
+  turnBy: (turn, tilt) => view?.nudge(turn, tilt),
+  voice,
+  announce: (text) => { ui.live.textContent = text; },
+  onEncyclopedia: (category, id) => encyclopedia.open(category, id),
+  onBrowse: () => timelapse.rest(),
+  onToday: showPoint,
+  onChange: (point) => {
+    if (point) state.panelOpen = true;
+    hush();
+    render();
+    if (point && !ui.panel.contains(document.activeElement)) $('#panel-title')?.focus({ preventScroll: true });
+  },
+});
+
+/** Goes to a world, picks a chapter of its history and opens one of its points. */
+function showPoint({ body, chapter, point }) {
+  navigate({ mode: 'place', id: body }, { focusPanel: true });
+  if (chapter) points.setChapter(chapter);
+  if (point) points.open(point, chapter);
+}
+
+/** Points belong to the world on show. In Earth's time-lapse, each stage picks their chapter. */
+function syncPoints() {
+  const { route } = state;
+  const lapse = route.mode === 'timelapse' ? getTimelapse(route.id) : null;
+  const { chapter, globe } = lapse?.stages[route.step] ?? {};
+  if (chapter) {
+    points.setBody(lapse.about, { slider: true });
+    points.setChapter(chapter, { globe });
+  } else {
+    points.setBody(route.mode === 'place' ? route.id : null);
+  }
+}
 
 // ---- Routes ------------------------------------------------------------------
 
@@ -73,6 +141,7 @@ function engineRoute(route) {
     case 'overview': return { stage: route.region, view: 'overview' };
     case 'place': return { stage: getEntry(route.id).region, view: 'place', id: route.id };
     case 'story': return { stage: getStory(route.id).stage, view: 'story', id: route.id, step: route.step };
+    case 'timelapse': return { stage: getTimelapse(route.id).stage, view: 'timelapse', id: route.id };
     default: return { stage: 'solar', view: 'hero', id: 'earth' };
   }
 }
@@ -90,13 +159,17 @@ function describeRoute(route) {
     const story = getStory(route.id);
     return `${story.name}, step ${route.step + 1}: ${story.steps[route.step].title}`;
   }
+  if (route.mode === 'timelapse') {
+    const lapse = getTimelapse(route.id);
+    return `${lapse.name}, stage ${route.step + 1}: ${lapse.stages[route.step].title}`;
+  }
   return 'Earth, our starting point';
 }
 
 function navigate(route, { push = true, focusPanel = false } = {}) {
-  narrator.stop();
-  guideVoice.stop();
+  hush();
   guide?.close(); // Also stops a summary or an outside search.
+  points.clear({ silent: true });
   const hash = routeToHash(route);
   if (push && hash !== routeToHash(state.route)) {
     window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
@@ -110,9 +183,12 @@ function navigate(route, { push = true, focusPanel = false } = {}) {
 
 /** Updates state for a route without drawing anything. */
 function applyRoute(route) {
-  state.route = route;
+  const lapsing = route.mode === 'timelapse';
+  // Hopping between time-lapses keeps the words open or closed, as the visitor left them.
+  const open = !lapsing || state.route === route || state.route.mode !== 'timelapse' || state.panelOpen;
+  state.route = timelapse.sync(route);
   state.region = regionOf(route);
-  state.panelOpen = route.mode === 'place' || route.mode === 'story';
+  state.panelOpen = open && (route.mode === 'place' || route.mode === 'story' || lapsing);
   if (route.mode === 'ride') {
     state.boarded = state.days;
     if (!state.calm) setPaused(false);
@@ -141,6 +217,7 @@ function setCalm(calm) {
   document.body.dataset.calm = String(calm);
   view?.setCalm(calm);
   setPaused(calm);
+  timelapse.refresh();
 }
 
 /** Days per second for this view. Close-ups and deep space use the gentler steps. */
@@ -170,6 +247,7 @@ function render() {
   renderPlaceNavigation(route.mode === 'place' ? getEntry(route.id) : null, id => visitObject(id, {focusPanel:false}));
   renderDock();
   renderRide();
+  syncPoints();
   renderPanel();
   renderTime();
   syncInsets();
@@ -209,17 +287,19 @@ function renderDock() {
 function renderPanel() {
   const { route } = state;
   const key = ui.panel.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-  const relevant = route.mode === 'place' || route.mode === 'story';
+  const lapsing = route.mode === 'timelapse';
+  const relevant = route.mode === 'place' || route.mode === 'story' || lapsing;
   ui.more.hidden = !relevant || state.panelOpen;
   ui.panel.hidden = !state.panelOpen;
   if (!relevant) return;
 
-  const name = route.mode === 'place' ? getEntry(route.id).name : getStory(route.id).name;
+  const name = route.mode === 'place' ? getEntry(route.id).name : lapsing ? 'this stage' : getStory(route.id).name;
   ui.more.replaceChildren(el('span', {}, `About ${name}`));
   if (!state.panelOpen) return;
-  ui.panel.replaceChildren(...(route.mode === 'place' ? placePanel(getEntry(route.id)) : storyPanel(getStory(route.id), route.step)));
+  ui.panel.replaceChildren(...(points.selected ? pointPanel()
+    : lapsing ? timelapse.card()
+      : route.mode === 'place' ? placePanel(getEntry(route.id)) : storyPanel(getStory(route.id), route.step)));
   ui.panel.scrollTop = 0;
-  updateListenButton();
   if (key) {
     const same = ui.panel.querySelector(`[data-key="${key}"]:not([disabled])`);
     (same ?? $('#panel-title')).focus({ preventScroll: true });
@@ -240,8 +320,22 @@ function sourceList(sources) {
   return el('ul', { class: 'sources' }, sources.map((source) => el('li', {}, el('a', { href: source.url, target: '_blank', rel: 'noopener noreferrer' }, source.title, el('span', { class: 'sr' }, ' (opens in a new tab)')))));
 }
 
+/** The Listen button for whatever the panel shows, in the words for the current reading mode. */
 function listenButton() {
-  return el('button', { type: 'button', class: 'button button--quiet listen', id: 'listen', hidden: true, dataset: { key: 'listen' }, onclick: toggleListen });
+  const { route, level } = state;
+  if (route.mode === 'place') return objectVoice.show(describeObject(getEntry(route.id), level));
+  const id = `${route.mode}/${route.id}/${route.step}`;
+  if (route.mode === 'timelapse') return objectVoice.show({ id, name: 'this stage', text: timelapse.words() });
+  const step = getStory(route.id).steps[route.step];
+  return objectVoice.show({ id, name: 'this step', text: `${step.title}. ${step[readingTier(level)]}` });
+}
+
+function pointPanel() {
+  const arrow = (point, word) => point && { label: `${word} point: ${point.title}`, go: () => points.select(point.id) };
+  return [
+    panelHead({ kicker: points.kicker(), title: points.selected.title, item: getEntry(points.world), before: arrow(points.neighbor(-1), 'Previous'), after: arrow(points.neighbor(1), 'Next') }),
+    points.body(),
+  ];
 }
 
 function placePanel(entry) {
@@ -249,6 +343,7 @@ function placePanel(entry) {
   const little = content.level === 'little';
   const family = [entry.parent && getEntry(entry.parent), ...childrenOf(entry.id)].filter(Boolean);
   const story = entry.story && getStory(entry.story);
+  const lapse = timelapseAbout(entry.id);
   const history = el('p', { class: 'history' }, content.history);
   const exhibit = entry.image ? explorerFigure(entry) : missionFigure(entry.id === 'moon' ? 'lunar-far-side' : entry.id, { compact: true });
   const note = entry.visualNote && el('p', { class: 'fine' }, entry.visualNote);
@@ -259,7 +354,7 @@ function placePanel(entry) {
     panelHead({ kicker: entry.kind, title: entry.name, item: entry }),
     el('div', { class: 'panel__body' },
       entry.hypothetical && el('p', { class: 'idea' }, el('b', {}, 'Just an idea.'), ' Not proven, and not a real place to visit.'),
-      renderExplorerDetails(entry, content, { onPlace: visitObject, onEncyclopedia: open }),
+      renderExplorerDetails(entry, content, { onPlace: visitObject, onEncyclopedia: open, onPoint: (id) => points.open(id) }),
       el('p', { class: 'reading' }, content.text),
       renderMetricTiles(entry.id, { level: state.level, open }),
       renderPuzzleLinks(entry.id, { open }),
@@ -270,6 +365,7 @@ function placePanel(entry) {
         TERRAIN[entry.id] && el('button', { type: 'button', class: 'button', dataset: { key: 'terrain' }, onclick: () => encyclopedia.open('terrain',entry.id) }, 'Explore elevation maps'),
         entry.id === 'moon' && el('button', { type: 'button', class: 'button', onclick: () => encyclopedia.open('science','moon-formation') }, 'Compare Moon formation theories'),
         story && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'story' }, onclick: () => navigate({ mode: 'story', id: story.id, step: 0 }) }, icon('book'), el('span', {}, story.name)),
+        lapse && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'timelapse' }, onclick: () => openLapse(lapse.id, points.chapter === DEFAULT_CHAPTER ? 0 : stepForChapter(points.chapter)) }, icon('play'), el('span', {}, lapse.invite)),
         entry.id === 'earth' && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'ride' }, onclick: () => navigate({ mode: 'ride' }) }, icon('orbit'), el('span', {}, 'Ride Earth'))),
       facts.length > 0 && el('dl', { class: 'facts' }, facts.map((fact) => el('div', {}, el('dt', {}, fact.label), el('dd', {}, fact.value)))),
       exhibit && el('details', { class: 'grownups' }, el('summary', {}, 'See an observation'), exhibit),
@@ -317,11 +413,12 @@ function storyPanel(story, index) {
 }
 
 function closePanel() {
-  narrator.stop();
+  hush();
   if (state.route.mode === 'story') {
     navigate({ mode: 'place', id: getStory(state.route.id).about });
     return;
   }
+  points.clear({ silent: true });
   state.panelOpen = false;
   render();
   ui.more.focus({ preventScroll: true });
@@ -331,32 +428,6 @@ function openPanel() {
   state.panelOpen = true;
   render();
   $('#panel-title')?.focus({ preventScroll: true });
-}
-
-// ---- Read aloud --------------------------------------------------------------------
-
-function toggleListen() {
-  if (narrator.speaking) {
-    narrator.stop();
-    return;
-  }
-  guideVoice.stop();
-  const { route } = state;
-  if (route.mode === 'place') {
-    const entry = getEntry(route.id);
-    const content = contentFor(entry, state.level);
-    narrator.speak([entry.name, content.text, content.wow].filter(Boolean).join('. '));
-  } else if (route.mode === 'story') {
-    const step = getStory(route.id).steps[route.step];
-    narrator.speak(`${step.title}. ${step[readingTier(state.level)]}`);
-  }
-}
-
-function updateListenButton() {
-  const button = document.getElementById('listen');
-  if (!button) return;
-  button.hidden = !narrator.available;
-  button.replaceChildren(icon(narrator.speaking ? 'stop' : 'speak'), el('span', {}, narrator.speaking ? 'Stop' : 'Listen'));
 }
 
 // ---- Ride Earth ----------------------------------------------------------------------
@@ -413,6 +484,45 @@ function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
 
+// ---- Time-lapses -----------------------------------------------------------------------
+
+const timelapse = createTimelapse({
+  mount: (node) => ui.console.after(node),
+  stage: $('.stage'),
+  panel: ui.panel,
+  view: () => view,
+  isCalm: () => state.calm,
+  level: () => state.level,
+  isPaused: () => state.paused,
+  setPaused,
+  open: openLapse,
+  leave: (lapse) => navigate({ mode: 'place', id: lapse.about }, { focusPanel: true }),
+  onStage: onLapseStage,
+  openArticle: (category, id) => encyclopedia.open(category, id),
+  parts: { panelHead, sourceList, listenButton, missionFigure, stagePoints: () => points.card() },
+});
+
+function openLapse(id, step = 0) {
+  navigate({ mode: 'timelapse', id, step }, { focusPanel: state.route.mode !== 'timelapse' });
+}
+
+/** The clock reached another stage. The address follows it without filling the back button. */
+function onLapseStage(step) {
+  if (step !== state.route.step) {
+    hush();
+    points.clear({ silent: true }); // The panel goes back to the words for the new stage.
+    state.route = { ...state.route, step };
+    render();
+    ui.live.textContent = describeRoute(state.route);
+  }
+  // Safari limits address changes, so a drag along the slider only writes the last one.
+  if (!timelapse.scrubbing) window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${routeToHash(state.route)}`);
+}
+
+const LAPSE_FINDER = TIME_LAPSES.map(({ id, name, aliases, swatch, shape }) => ({
+  id, name, aliases, swatch, shape, kind: '3D time-lapse', category: 'timelapse', region: 'learn', groupName: '3D time-lapses',
+}));
+
 // ---- Dialogs ---------------------------------------------------------------------------
 
 function visitObject(id, {focusPanel=true} = {}) {
@@ -424,8 +534,8 @@ function visitObject(id, {focusPanel=true} = {}) {
 function openPlaces() {
   return renderPlaces({
     dialog: ui['places-dialog'],
-    searchExtras: encyclopedia.searchExtras,
-    openArticle: (category,id) => encyclopedia.open(category,id),
+    searchExtras: [...LAPSE_FINDER, ...encyclopedia.searchExtras],
+    openArticle: (category,id) => category === 'timelapse' ? openLapse(id) : encyclopedia.open(category,id),
     navigate: route => route.mode === 'place' ? visitObject(route.id) : navigate(route,{focusPanel:true}),
   });
 }
@@ -438,22 +548,25 @@ function openAbout() {
   const dialog = ui['about-dialog'];
   const calm = el('input', { type: 'checkbox', checked: state.calm, onchange: (event) => setCalm(event.target.checked) });
   const row = (keys, text) => el('div', {}, el('dt', {}, keys), el('dd', {}, text));
+  const soundtrack = musicSettings(music); // Nothing to show in a browser that cannot play it.
   dialog.replaceChildren(
     dialogHead(dialog, 'about-title', 'About Orbit Atlas'),
     el('div', { class: 'dialog__body prose' },
       el('h3', {}, 'Release information'),
       el('p', {}, `Orbit Atlas ${RELEASE.version} · ${RELEASE.name}`),
-      el('p', { class: 'fine' }, `Edition date: ${RELEASE.date}`),
+      el('p', { class: 'fine' }, `Edition date: ${RELEASE.date} · Build: ${BUILD}`),
       el('details', {}, el('summary', {}, 'What’s new'), el('ul', {}, ...RELEASE.changes.map(change => el('li', {}, change)))),
       el('p', {}, el('a', { href: RELEASE.repository, target: '_blank', rel: 'noopener noreferrer' }, 'Source code and release history')),
       el('h3', {}, 'Explore your way'),
       el('p', {}, 'The atlas and sourced guide work without downloading a language model. Optional AI is off until you choose it. Model downloads can be large; use Wi-Fi and check your available storage.'),
       el('label', { class: 'switch' }, calm, el('span', {}, el('b', {}, 'Calm motion'), el('small', {}, 'Starts paused and skips the flying.'))),
+      soundtrack && el('h3', {}, 'Space music'),
+      soundtrack,
       el('h3', {}, 'What is real, and what is drawn'),
       el('ul', {},
         el('li', {}, 'Sizes and distances are squeezed so everything fits. Nothing is to scale.'),
         el('li', {}, 'Planets start from a made-up lineup. This is not where they are today.'),
-        el('li', {}, 'Trips, moons and spins all use real times on one clock. The speed button shows how fast it runs. A world spinning too fast to follow is drawn as a blur.'),
+        el('li', {}, 'Trips, moons and spins all use real times on one clock. The speed button shows how fast it runs. A world spinning too fast to follow is drawn as a blur. Stories and 3D time-lapses keep their own pace, so the turning you see in them is not timed.'),
         el('li', {}, 'Worlds are drawn so big that Venus or Mercury could seem to block the Sun for weeks. Seen from another world, they fade into its glare instead. Real crossings are rare and last hours.'),
         el('li', {}, 'Paths are simple ellipses. Worlds do not pull on each other here.'),
         el('li', {}, 'The 3D scenes and reconstructions are original illustrations. The mission images are real observations or maps and have their own credits.')),
@@ -463,14 +576,15 @@ function openAbout() {
         row('Pinch, scroll, or + and −', 'Zoom'),
         row('Tap a world', 'Fly there'),
         row('Space', 'Pause or play'),
-        row('[ and ]', 'Previous or next place'),
+        row('[ and ]', 'Previous or next place, or time-lapse stage'),
         row('E, R, H', 'Ride Earth, reset the view, home')),
       el('p', { class: 'fine' }, 'Keys work when the 3D view is selected.'),
       el('h3', {}, 'Privacy and credits'),
       el('p', {}, 'No accounts, cookies, ads or tracking. Nothing you do here is saved, and nothing is sent unless you choose one of these in Ask the Atlas:'),
       el('ul', {},
         el('li', {}, 'Searching outside the atlas sends your search words to NASA’s image library and Wikipedia, and to Crossref in Science mode. It happens when you press Search, or by itself if you switch that on. Like any website, they can see your internet address.'),
-        el('li', {}, 'An online reading voice may send the words it reads to a speech service. The atlas uses a voice on this device if there is one, and says so if there is not. Listen in other parts of the atlas uses only voices your browser says are on this device.'),
+        el('li', {}, 'An online reading voice may send the words it reads to a speech service. The atlas uses a voice on this device if there is one. If there is not, every Listen button stays silent until you agree to that voice.'),
+        el('li', {}, 'Asking by voice appears only if your browser can turn speech into words on this device. The microphone is off until you press the button, and the sound is not kept. Your browser may offer to download a language pack first.'),
         el('li', {}, 'A model for AI summaries is downloaded by your browser from its maker. The summaries are written on this device.')),
       el('p', {}, 'Links to sources open other websites, which have their own rules.'),
       el('p', {}, 'Sources and image credits are linked throughout the atlas. Orbit Atlas is not made or endorsed by NASA. The 3D view uses Three.js.')));
@@ -506,7 +620,9 @@ function onKey(event) {
   }
   // Single-key shortcuts only apply while the scene itself has focus.
   if (event.target !== document.body && event.target !== ui.scene) return;
+  const lapsing = state.route.mode === 'timelapse';
   const hop = (step) => {
+    if (lapsing) return timelapse.step(step);
     const from = state.route.mode === 'place' ? state.route.id : state.region === 'deep' ? 'milky-way' : 'earth';
     const next = neighborOf(from, step);
     if (next) navigate({ mode: 'place', id: next.id });
@@ -519,7 +635,7 @@ function onKey(event) {
     '+': () => view?.zoom(0.8),
     '=': () => view?.zoom(0.8),
     '-': () => view?.zoom(1.25),
-    ' ': () => setPaused(!state.paused),
+    ' ': () => (lapsing ? timelapse.toggle() : setPaused(!state.paused)),
     '[': () => hop(-1),
     ']': () => hop(1),
     e: () => navigate({ mode: 'ride' }),
@@ -537,9 +653,11 @@ function onKey(event) {
 function onTick(days) {
   state.days = days;
   updateRide();
+  timelapse.tick();
 }
 
-const openPlace = (id) => navigate({ mode: 'place', id });
+/** Scenes in a story are not places, so tapping one stays put. */
+const openPlace = (id) => { if (getEntry(id)) navigate({ mode: 'place', id }); };
 
 function attach(next, kind, options) {
   view = next;
@@ -548,6 +666,7 @@ function attach(next, kind, options) {
   view.setPaused(state.paused);
   view.setSpeed(pace());
   syncInsets();
+  timelapse.draw();
   view.goTo(engineRoute(state.route), options);
   view.setMoon(state.moon);
   view.start();
@@ -599,6 +718,8 @@ async function loadView() {
       nameOf: (id) => getEntry(id)?.name ?? '',
       onSelect: openPlace,
       onTick,
+      onFrame: (frame) => points.frame(frame),
+      onTap: (x, y) => points.tap(x, y),
       calm: state.calm,
       onLost: () => {
         lost = true;
@@ -638,9 +759,10 @@ function start() {
   ui['tab-ride'].append(icon('orbit'), el('span', {}, 'Ride Earth'));
 
   const on = (id, action) => ui[id].addEventListener('click', action);
-  installAtlasMenu({ home: () => navigate({mode:'hero'}), ask: () => guide.open(), encyclopedia: () => encyclopedia.open('planets'), compare: () => encyclopedia.open('compare'), places: openPlaces, about: openAbout });
+  installAtlasMenu({ home: () => navigate({mode:'hero'}), ask: () => guide.open(), encyclopedia: () => encyclopedia.open('planets'), compare: () => encyclopedia.open('compare'), timelapse: () => openLapse('solar-system'), places: openPlaces, about: openAbout });
   on('hero-ride', () => navigate({ mode: 'ride' }));
   on('hero-meet', () => navigate({ mode: 'place', id: 'earth' }));
+  on('hero-lapse', () => openLapse('solar-system'));
   on('tab-solar', () => navigate({ mode: 'overview', region: 'solar' }));
   on('tab-deep', () => navigate({ mode: 'overview', region: 'deep' }));
   on('tab-ride', () => navigate({ mode: 'ride' }));
@@ -652,7 +774,7 @@ function start() {
   on('reset', () => view?.resetView());
 
   ui.level.addEventListener('change', () => {
-    narrator.stop();
+    hush();
     state.level = getLevel(ui.level.value).id;
     document.body.dataset.level = state.level;
     const url = new URL(location.href);
@@ -701,13 +823,16 @@ const encyclopedia = installEncyclopedia({
   setLevel,
   visit: visitObject,
   visitStory: id => navigate({mode:'story',id,step:0},{focusPanel:true}),
+  visitLapse: chapter => openLapse('earth', stepForChapter(chapter)),
   ask: page => guide.open(page),
+  voice, hush, showPoint,
 });
 // Each opener returns the element showing that page, so the guide can scroll to the exact section.
 guide = installGuide({
   articles: encyclopedia.articles,
   categoryFor,
   voice: guideVoice,
+  listening,
   research: createGuideResearch({ fetch: window.fetch }), // Sends nothing until a person asks it to.
   getLevel: () => state.level,
   setLevel: (level) => { setLevel(level); encyclopedia.readLocation(); }, // An article may be open underneath.

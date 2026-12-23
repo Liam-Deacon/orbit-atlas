@@ -66,6 +66,8 @@ class AudioNode {
 
   /** Adds up everything connected here. `null` means silence. */
   input() {
+    const mono = this.channelCount === 1 && this.channelCountMode === 'explicit';
+    if (this.sources.size === 1 && !mono) return [...this.sources][0].pull(); // Nothing to add up.
     let sum = null;
     for (const source of this.sources) {
       const signal = source.pull();
@@ -76,7 +78,7 @@ class AudioNode {
         sum[1][i] += signal[1][i];
       }
     }
-    if (sum && this.channelCount === 1 && this.channelCountMode === 'explicit') {
+    if (sum && mono) {
       for (let i = 0; i < BLOCK; i += 1) sum[0][i] = sum[1][i] = (sum[0][i] + sum[1][i]) / 2;
     }
     return sum;
@@ -112,13 +114,14 @@ class Gain extends AudioNode {
     const slope = (this.gain.at(end) - from) / BLOCK;
     // Work sample by sample where the plan changes, or a sudden step would be smoothed over and missed.
     const changes = this.gain.events.some((event) => event.time > currentTime && event.time <= end);
-    const result = [new Float64Array(BLOCK), new Float64Array(BLOCK)];
+    // An oscillator gives both sides the same array, so one pass is enough for it.
+    const sides = signal[0] === signal[1] ? [signal[0]] : signal;
+    const result = sides.map(() => new Float64Array(BLOCK));
     for (let i = 0; i < BLOCK; i += 1) {
       const level = changes ? this.gain.at(currentTime + i / sampleRate) : from + slope * i;
-      result[0][i] = signal[0][i] * level;
-      result[1][i] = signal[1][i] * level;
+      for (let side = 0; side < sides.length; side += 1) result[side][i] = sides[side][i] * level;
     }
-    return result;
+    return [result[0], result.at(-1)];
   }
 }
 
@@ -201,11 +204,14 @@ class Oscillator extends AudioNode {
   process() {
     const { currentTime, sampleRate } = this.context;
     if (currentTime + BLOCK / sampleRate <= this.from || currentTime >= this.until) return null;
-    const step = (this.frequency.base * 2 ** (this.detune.base / 1200) * this.wave.length) / sampleRate;
+    const perHertz = (2 ** (this.detune.base / 1200) * this.wave.length) / sampleRate;
+    const bends = this.frequency.events.length > 0;
+    let step = this.frequency.base * perHertz;
     const signal = new Float64Array(BLOCK);
     for (let i = 0; i < BLOCK; i += 1) {
       const time = currentTime + i / sampleRate;
       if (time < this.from || time >= this.until) continue;
+      if (bends) step = this.frequency.at(time) * perHertz;
       const index = Math.floor(this.phase);
       const next = index + 1 === this.wave.length ? 0 : index + 1;
       signal[i] = this.wave[index] + (this.wave[next] - this.wave[index]) * (this.phase - index);
@@ -252,13 +258,30 @@ export class OfflineAudio {
       if (signal) result.forEach((channel, side) => channel.set(signal[side], n * BLOCK));
       for (const delay of this.delays) delay.remember();
       this.block += 1;
-      for (const source of this.oscillators) {
-        if (source.until > this.currentTime) continue;
-        this.oscillators.delete(source);
-        source.onended?.();
-      }
+      this.endSources();
     }
     return result;
+  }
+
+  endSources() {
+    for (const source of this.oscillators) {
+      if (source.until > this.currentTime) continue;
+      this.oscillators.delete(source);
+      source.onended?.();
+    }
+  }
+
+  /** Lets time go by without working out the sound, so hours pass in a moment. */
+  pass(seconds) {
+    this.block += Math.ceil((seconds * this.sampleRate) / BLOCK);
+    this.endSources();
+  }
+
+  /** How many nodes can still reach the speakers. If this keeps growing, something leaks. */
+  get nodes() {
+    const found = new Set([this.destination]);
+    for (const node of found) for (const source of node.sources) found.add(source);
+    return found.size;
   }
 }
 
@@ -295,6 +318,8 @@ export class LiveAudio extends OfflineAudio {
   }
 
   async close() { this.become('closed'); }
+
+  pass(seconds) { if (this.state === 'running') super.pass(seconds); }
 
   /** Time only passes, and sound only comes out, while running. */
   listen(seconds) {

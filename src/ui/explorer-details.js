@@ -6,6 +6,7 @@ import './explorer-details.css';
 import { drawCutaway } from '../art/diagrams.js';
 import { kit } from '../art/kit.js';
 import { PLANETS } from '../data/encyclopedia/planets.js';
+import { pointByTitle } from '../data/points/index.js';
 
 const MOON_FACT = /^(?:known )?moons$/i;
 const COMPOSITION_FACT = /^(?:made of|air|interior|likely layers|color from|lakes of)$/i;
@@ -94,7 +95,8 @@ function compositionPane(entry, profile) {
 }
 
 function interestingSlides(entry, content) {
-  const landmarks = PLACES_OF_INTEREST[entry.id] ?? [];
+  // Globe pins have their own list, so the picture cards stay a short, curated set.
+  const landmarks = (PLACES_OF_INTEREST[entry.id] ?? []).filter(landmark => !landmark.anchor);
   const junior = content.level === 'little';
   const little = typeof entry.little === 'string' ? entry.little : entry.little?.text;
   const history = entry.introHistory ?? entry.history;
@@ -166,7 +168,8 @@ function slidesPane(entry, slides, onEncyclopedia) {
   return deck;
 }
 
-function landmarksPane(entry, content, onEncyclopedia) {
+function landmarksPane(entry, content, onEncyclopedia, onPoint) {
+  const pinFor = landmark => onPoint && pointByTitle(entry.id, landmark.title);
   return el('div', { class: 'x-details__landmarks' }, ...PLACES_OF_INTEREST[entry.id].map(landmark => el('details', {},
     el('summary', {}, landmark.title),
     el('div', { class: 'x-details__landmark' },
@@ -174,11 +177,12 @@ function landmarksPane(entry, content, onEncyclopedia) {
       !landmark.image && landmark.usePhoto && missionFigure(landmark.usePhoto, { compact: true }),
       el('p', {}, content.level === 'little' ? landmark.summary : landmark.detail),
       landmark.source && el('p', { class: 'x-details__source' }, externalLink(landmark.source.title, landmark.source.href)),
+      pinFor(landmark) && el('button', { class: 'button', type: 'button', onclick: () => onPoint(pinFor(landmark).id) }, 'Show this pin'),
       landmark.route && el('button', { class: 'button', type: 'button', onclick: () => onEncyclopedia(...landmark.route) }, landmark.routeLabel)))));
 }
 
 let detailId = 0;
-export function renderExplorerDetails(entry, content, { onPlace = () => {}, onEncyclopedia = () => {} } = {}) {
+export function renderExplorerDetails(entry, content, { onPlace = () => {}, onEncyclopedia = () => {}, onPoint = null } = {}) {
   const directory = moonDirectory(entry.id);
   const profile = COMPOSITION[entry.id];
   const landmarks = PLACES_OF_INTEREST[entry.id];
@@ -187,7 +191,7 @@ export function renderExplorerDetails(entry, content, { onPlace = () => {}, onEn
     directory && ['moons', 'Moons', `${directory.rows.length} known`, () => moonPane(entry, directory, onPlace)],
     (profile || hasCompositionFallback) && ['composition', 'Composition', profile ? 'From outside in' : 'Known ingredients', () => compositionPane(entry, profile)],
     ['interesting', 'Interesting facts', 'Picture cards', () => slidesPane(entry, interestingSlides(entry, content), onEncyclopedia)],
-    landmarks && ['landmarks', 'Points of interest', `${landmarks.length} to explore`, () => landmarksPane(entry, content, onEncyclopedia)],
+    landmarks && ['landmarks', 'Points of interest', `${landmarks.length} to explore`, () => landmarksPane(entry, content, onEncyclopedia, onPoint)],
   ].filter(Boolean);
   const paneId = 'x-details-' + entry.id + '-' + (++detailId);
   const paneHeading = el('h3', { id: paneId + '-heading', tabindex: '-1' });

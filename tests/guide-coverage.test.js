@@ -158,3 +158,11 @@ test('an open question or a leading idea is never presented as settled', () => {
   }
   assert.equal(first('What tipped Uranus over?').status.id, 'open');
 });
+
+test('life history and the coast explainer link to the actual sourced pages', () => {
+  const pages = content.sections.filter(({ route }) => route.view === 'article' && route.category === 'life');
+  assert.equal(new Set(pages.map(({ route }) => route.id)).size, 14);
+  const coast = pages.filter(({ route }) => route.id === 'coast');
+  assert.ok(coast.some((section) => section.heading === 'What this does not show'));
+  assert.ok(coast.some((section) => section.mustSay && typeof section.note === "string" && section.note.length > 10));
+});

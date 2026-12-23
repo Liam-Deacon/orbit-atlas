@@ -17,3 +17,23 @@
 .music__switch[aria-checked="true"] .music__lamp { border-color: transparent; background: var(--amber); color: #1d1202; }
 .music__volume { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 9px; color: var(--muted); font-size: 0.79rem; }
 .music__volume input { flex: 1; min-width: 0; height: 44px; accent-color: var(--amber); cursor: pointer; }
+
+/* The full settings: switch, volume, playing order and tracks. Every target is at least 44px tall. */
+.soundtrack { display: grid; gap: 8px; min-width: 0; padding: 10px; border-radius: 18px; background: rgba(120, 165, 240, 0.1); }
+.soundtrack button { width: 100%; text-align: left; line-height: 1.3; }
+.soundtrack button:focus-visible { outline-offset: -3px; }
+.soundtrack .music__switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 52px; padding: 4px 6px; border-radius: 12px; }
+.soundtrack .music__switch span { color: var(--muted); font-size: 0.9rem; }
+.soundtrack .music__volume { padding: 0 6px; font-size: 0.9rem; }
+.soundtrack__modes { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0 6px; border: 0; }
+.soundtrack__modes legend { padding: 0 0 6px; color: var(--muted); font-size: 0.9rem; }
+.soundtrack__mode { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 10px; border: 1px solid var(--line); border-radius: 99px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.soundtrack__mode input { width: 20px; height: 20px; margin: 0; accent-color: var(--amber); cursor: pointer; }
+.soundtrack__hint { padding: 0 6px; color: var(--muted); font-size: 0.9rem; }
+.soundtrack__list { display: grid; gap: 4px; }
+.soundtrack__track { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; min-height: 52px; padding: 7px 10px; border-radius: 12px; }
+.soundtrack__track[aria-current="true"] { background: rgba(255, 182, 72, 0.14); box-shadow: inset 3px 0 var(--amber); }
+.soundtrack__state { color: var(--amber); font-size: 0.79rem; font-weight: 700; }
+.soundtrack__about, .soundtrack__time { color: var(--muted); font-size: 0.86rem; }
+.soundtrack__time { text-align: right; font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .soundtrack button:hover:enabled { background: rgba(92, 160, 255, 0.2); } }

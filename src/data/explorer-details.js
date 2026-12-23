@@ -1,4 +1,6 @@
 import { JPL_MOONS } from './explorer-moons.js';
+import { EARTH_POINTS } from './points/earth.js';
+import { WORLD_POINTS } from './points/worlds.js';
 
 const nasa = 'https://science.nasa.gov';
 export const JPL_MOON_SOURCE = 'https://ssd.jpl.nasa.gov/sats/discovery.html';
@@ -203,6 +205,11 @@ export const PLACES_OF_INTEREST = {
   andromeda: [item('The resolved star fields', 'Hubble can pick out enormous numbers of individual stars in Andromeda.', 'The colour and brightness of those stars help astronomers compare stellar generations in different parts of the galaxy. A mosaic is built from many overlapping telescope fields.', { usePhoto: 'andromeda' })],
   whirlpool: [item('Its interacting neighbour', 'A smaller galaxy sits at the end of one apparent spiral arm.', 'We see NGC 5195 in projection near the arm. Their mutual gravity has influenced the spiral pattern; new stars light up dense portions of the arms.', { usePhoto: 'whirlpool' })],
 };
+// Pinned points live in src/data/points/. Earth lists only today's here; its older
+// chapters belong to the globe and the Life on Earth timeline.
+for (const [id, points] of Object.entries({ ...WORLD_POINTS, earth: EARTH_POINTS.filter((point) => point.chapters.includes('today')) })) {
+  PLACES_OF_INTEREST[id] = [...(PLACES_OF_INTEREST[id] ?? []), ...points];
+}
 
 export const MOON_PAIRS_PHOTO = photo('phobos-deimos',
   'Mars Reconnaissance Orbiter images of irregular moons Phobos above and Deimos below.',

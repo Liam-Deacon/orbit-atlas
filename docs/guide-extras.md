@@ -22,14 +22,14 @@ Two optional parts of Ask the Atlas. `src/main.js` creates them and passes them 
 | The reading mode changes | `panel.levelChanged()` stops a search, because the mode decides which sites are asked. |
 | **Listen** is pressed under a reply | The reply's own button from `createListenButton()` reads the quotes. AI summaries are never read. |
 | The only voice is online, or may be | Nothing is spoken. The voice fold opens at **Use this voice anyway**. |
-| A new question, Clear, closing or navigation | `voice.stop()` and `panel.cancel()` |
+| A new question, Clear, closing or navigation | `voice.stop()` and `panel.cancel()`. The microphone from [guide-listening.md](guide-listening.md) stops too. |
 
 The line under the question box changes when automatic search is switched on, and when an online voice is chosen.
 
 Keep these when changing the code:
 
-- **`navigate()` in `src/main.js` calls `voice.stop()`.** The module stops on `popstate`, `hashchange` and `pagehide`, but Atlas also uses `history.pushState`, which fires no event.
-- **Stop one voice before starting the other.** The place panel's Listen button (`src/ui/speech.js`) shares the browser's speech queue, so `voice.stop()` runs before `narrator.speak()`. The guide voice already clears the queue before it speaks.
+- **`navigate()` in `src/main.js` calls `hush()`, which stops the voice.** The module stops on `popstate`, `hashchange` and `pagehide`, but Atlas also uses `history.pushState`, which fires no event.
+- **Use this one voice for every Listen button.** Places, stories, time-lapse stages, pins and Life on Earth all share it, so only one thing is read at a time and the settings and consent rule hold everywhere. Do not add a second speech source.
 - **The CSS is imported by `src/main.js`.** The modules do not import it, because Node's test runner cannot load CSS.
 - Call `destroy()` on Listen buttons when their replies are removed.
 - **`connect-src` in `index.html` must match `CONNECT_ORIGINS`.** `tests/project.test.js` checks this, and that only `src/main.js` hands over `window.fetch`. Leave `img-src` alone: results link to pictures and never load them.
@@ -92,7 +92,7 @@ Each evidence item has `provider`, `source`, `tier`, `kind`, `label`, `caution`,
 - `voice.speak(text)` must run inside a tap or key press. `voice.readReply(text)` does nothing unless "Read replies aloud" is on, and that is off by default.
 - A voice the browser reports as on-device is chosen first. If there is none, an online voice is suggested, and `state.needsChoice` stays true until a person picks it or presses **Use this voice anyway**. Until then `speak()` and `readReply()` do nothing. On Android the report is unreliable, so voices there are described as "may be online" and also need that choice.
 - New settings apply from the next thing that is read. They are not saved.
-- There is no microphone, recording, cloud speech key or voice cloning.
+- The reading voice never uses the microphone. There is no recording, cloud speech key or voice cloning. Asking by voice is a separate part, in [guide-listening.md](guide-listening.md).
 
 ## Limitations
 

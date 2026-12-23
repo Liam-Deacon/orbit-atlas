@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { REGIONS_3D, SOLAR_BODIES, SUN } from '../data/bodies.js';
-import { TAU, glareFade, orbitPosition, spinAngle } from '../lib/orbits.js';
+import { TAU, glareFade, orbitPosition, spinAngle, turnBlur } from '../lib/orbits.js';
 import { createOrbitPath, createPlanet, createPoints, createRandom, createStar, faceToward } from './factory.js';
 
 const PATH_COLORS = {
@@ -24,7 +24,7 @@ export function createSolarStage(ctx) {
 
   const sun = createStar(ctx, { radius: SUN.radius, hot: '#fff6d8', mid: '#ffb838', cool: '#f0641a', halo: '#ffb45a', scale: 3.4, boost: 1.35 });
   group.add(sun.anchor);
-  bodies.set('sun', { id: 'sun', position: sun.anchor.position, radius: SUN.radius, focusDistance: 25, azimuth: -60, elevation: 14, labels: 'always' });
+  bodies.set('sun', { id: 'sun', mesh: sun.mesh, position: sun.anchor.position, radius: SUN.radius, focusDistance: 25, azimuth: -60, elevation: 14, labels: 'always' });
 
   for (const spec of SOLAR_BODIES) {
     const parent = spec.parent ? bodies.get(spec.parent) : null;
@@ -42,6 +42,7 @@ export function createSolarStage(ctx) {
     group.add(path.object);
     const body = {
       id: spec.id,
+      mesh: planet.mesh, // Points of interest turn with this. See docs/points-and-life.md.
       position: planet.anchor.position,
       radius: spec.radius * Math.max(...(spec.stretch ?? [1])),
       focusDistance: spec.radius * (spec.ring ? 7.6 : 4.9),
@@ -99,8 +100,10 @@ export function createSolarStage(ctx) {
         const near = focusId === spec.parent || focusId === spec.id || (visiting?.parent && visiting.parent === spec.parent);
         path.object.visible = Boolean(near) && (spec.id !== 'moon' || moonShown);
       }
-      if (spec.locked) faceToward(planet, item.local, rate / spec.period);
-      else planet.turn(spinAngle(spec, days), rate / spec.spin);
+      const turns = rate / (spec.locked ? spec.period : spec.spin);
+      if (spec.locked) faceToward(planet, item.local, turns);
+      else planet.turn(spinAngle(spec, days), turns);
+      body.blurred = turnBlur(turns) > 0; // Pins hide, because no place on it can be followed.
       path.update(days);
       // Moons come after their planet, and fade with it.
       const solid = parent ? parent.solid : camera ? glareFor(body, camera, home) : 1;

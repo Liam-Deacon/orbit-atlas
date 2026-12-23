@@ -1,67 +1,14 @@
-// The space music: what is played, how loud it can get, and when it must be silent.
+// The player and its menu switch: when music plays, when it must be silent, and what comes
+// next. The written pieces and their sound are tested in the soundtrack*.test.js files.
 
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { afterEach, beforeEach, test } from 'node:test';
-import { CYCLE_PHRASES, PHRASE_SECONDS, phraseAt } from '../src/lib/ambient-score.js';
-import { CEILING, DUCKED, KNEE, createAmbientMusic, createSoundscape, guardCurve, installAmbientMusic, loudness } from '../src/ui/ambient-music.js';
-import { LiveAudio, OfflineAudio } from './helpers/offline-audio.js';
+import { TRACKS, randomFrom } from '../src/lib/ambient-score.js';
+import { DUCKED, createAmbientMusic, installAmbientMusic, loudness } from '../src/ui/ambient-music.js';
+import { LiveAudio } from './helpers/offline-audio.js';
 
-const phrases = (count, seed) => Array.from({ length: count }, (_, i) => phraseAt(i, seed));
 const settle = async () => { for (let i = 0; i < 6; i += 1) await null; };
-
-// ---- The score -------------------------------------------------------------------
-
-test('the score is repeatable, and a different seed gives a different piece', () => {
-  assert.deepEqual(phrases(16, 5), phrases(16, 5));
-  assert.notDeepEqual(phrases(16, 5), phrases(16, 6));
-});
-
-test('a second pass over the chords is a variation, not a copy', () => {
-  for (let i = 0; i < CYCLE_PHRASES; i += 1) assert.notDeepEqual(phraseAt(i).voices, phraseAt(i + CYCLE_PHRASES).voices);
-});
-
-test('every note is slow, quiet and in a comfortable range, with all four layers present', () => {
-  for (const { voices, warmth } of phrases(64)) {
-    assert.deepEqual([...new Set(voices.map((voice) => voice.layer))].sort(), ['bass', 'lead', 'pad', 'shimmer']);
-    assert.ok(warmth > 500 && warmth < 2000);
-    for (const voice of voices) {
-      assert.ok(voice.attack >= 1.4 && voice.release >= 5, 'nothing starts or stops sharply');
-      assert.ok(voice.hold >= 0 && voice.start >= 0 && voice.start < PHRASE_SECONDS);
-      assert.ok(voice.frequency > 50 && voice.frequency < 2500, String(voice.frequency));
-      assert.ok(voice.gain > 0 && voice.gain <= 0.1);
-      assert.ok(Math.abs(voice.pan) <= 1 && Math.abs(voice.cents) <= 6);
-    }
-  }
-});
-
-test('notes in a phrase never sit a semitone apart', () => {
-  for (const { index, voices } of phrases(800)) {
-    const notes = [...new Set(voices.map((voice) => voice.note))];
-    for (const a of notes) for (const b of notes) assert.notEqual(a - b, 1, `phrase ${index}: ${a} and ${b}`);
-  }
-});
-
-test('the tune has no steady beat', () => {
-  const gaps = phrases(32).flatMap(({ voices }) => {
-    const starts = voices.filter((voice) => voice.layer === 'lead').map((voice) => voice.start);
-    return starts.slice(1).map((start, i) => start - starts[i]);
-  });
-  assert.ok(Math.min(...gaps) >= 3.4);
-  assert.ok(new Set(gaps.map((gap) => gap.toFixed(1))).size > 8);
-});
-
-// ---- The sound -------------------------------------------------------------------
-
-function renderMusic(seconds, volume = 1) {
-  const context = new OfflineAudio();
-  const sound = createSoundscape(context);
-  sound.fade.value = 1;
-  sound.volume.value = loudness(volume);
-  const channels = context.render(seconds, (time) => sound.scheduleUntil(time + 1));
-  return { context, channels };
-}
-const decibels = (level) => 20 * Math.log10(level);
 
 /** The last four stages before the speakers: [fade, volume, duck, safety curve]. */
 function outputChain(context) {
@@ -69,80 +16,6 @@ function outputChain(context) {
   for (let node = context.destination; chain.length < 4; chain.push(node)) [node] = node.sources;
   return chain;
 }
-
-test('a full cycle at top volume never clips, clicks, drifts or drops out', (t) => {
-  const { context, channels } = renderMusic(CYCLE_PHRASES * PHRASE_SECONDS + 8);
-  const { sampleRate } = context;
-  assert.ok(context.loudest < KNEE, `the safety curve is never needed (${context.loudest})`);
-
-  let total = 0;
-  let biggest = 0;
-  for (const channel of channels) {
-    let sum = 0;
-    let peak = 0;
-    let jump = 0;
-    for (let i = 0; i < channel.length; i += 1) {
-      sum += channel[i];
-      total += channel[i] ** 2;
-      peak = Math.max(peak, Math.abs(channel[i]));
-      // This sum cancels slow tones, so what is left over is sudden steps.
-      if (i > 3) jump = Math.max(jump, Math.abs(channel[i] - 4 * channel[i - 1] + 6 * channel[i - 2] - 4 * channel[i - 3] + channel[i - 4]));
-    }
-    assert.ok(Number.isFinite(sum), 'no broken samples');
-    assert.ok(peak < KNEE);
-    assert.ok(Math.abs(sum / channel.length) < 0.001, 'no constant offset');
-    assert.ok(jump < 0.06, `no clicks (${jump})`); // A step of 0.02 would already reach 0.06.
-    biggest = Math.max(biggest, jump);
-  }
-  const average = decibels(Math.sqrt(total / (2 * channels[0].length)));
-  assert.ok(average > -30 && average < -16, `background level at top volume (${average.toFixed(1)} dBFS)`);
-
-  // Loudness second by second, once the first chord has arrived.
-  const seconds = [];
-  for (let at = 4 * sampleRate; at + sampleRate <= channels[0].length; at += sampleRate) {
-    const energy = channels.reduce((sum, channel) => sum + channel.subarray(at, at + sampleRate).reduce((all, x) => all + x * x, 0), 0);
-    seconds.push(decibels(Math.sqrt(energy / (2 * sampleRate))));
-  }
-  const spread = Math.max(...seconds) - Math.min(...seconds);
-  assert.ok(spread < 14, `no sudden swells or holes (${spread.toFixed(1)} dB)`);
-
-  // Finished voices are let go, so hours of music do not pile up.
-  const perPhrase = Math.max(...phrases(CYCLE_PHRASES).map(({ voices }) => voices.length));
-  assert.ok(context.oscillators.size <= perPhrase * 2, String(context.oscillators.size));
-  t.diagnostic(`peak ${decibels(context.loudest).toFixed(1)} dBFS, average ${average.toFixed(1)} dBFS, 1-second levels vary by ${spread.toFixed(1)} dB, biggest step ${biggest.toFixed(3)}, voices ${context.oscillators.size}`);
-});
-
-test('the two sides differ, and rendering twice gives identical samples', () => {
-  const first = renderMusic(6).channels;
-  assert.deepEqual(first, renderMusic(6).channels);
-  assert.notDeepEqual(first[0], first[1]);
-});
-
-test('the safety curve is exact at normal levels and caps anything louder', () => {
-  const curve = guardCurve();
-  const middle = (curve.length - 1) / 2;
-  assert.equal(curve[middle], 0);
-  curve.forEach((y, i) => {
-    const x = (i - middle) / middle;
-    if (Math.abs(x) <= KNEE) assert.ok(Math.abs(y - x) < 1e-6);
-    assert.ok(Math.abs(y) < CEILING);
-    if (i) assert.ok(y > curve[i - 1]);
-  });
-
-  const context = new OfflineAudio();
-  const sound = createSoundscape(context);
-  sound.fade.value = 1;
-  sound.volume.value = 1;
-  const [, , , shaper] = outputChain(context);
-  const loud = context.createOscillator();
-  loud.setPeriodicWave(context.createPeriodicWave([0, 0], [0, 20]));
-  loud.start(0);
-  loud.stop(1);
-  loud.connect(shaper);
-  const [left] = context.render(0.5);
-  assert.ok(context.loudest > 10);
-  assert.ok(left.every((x) => Math.abs(x) <= CEILING));
-});
 
 // ---- Starting, stopping and interruptions --------------------------------------------
 
@@ -327,6 +200,171 @@ test('reading aloud lowers the music, and the volume is limited to its range', a
   }
 });
 
+// ---- Choosing tracks -----------------------------------------------------------------
+
+/** Lets the page and the audio clock run together, without working out the sound. */
+const listenOn = (t, context, seconds) => {
+  const until = context.currentTime + seconds;
+  // The audio clock moves in whole blocks, so it is the one to go by. A suspended one stands still.
+  for (let i = 0; i < seconds && context.currentTime < until; i += 1) {
+    context.pass(Math.min(1, until - context.currentTime));
+    t.mock.timers.tick(1000);
+  }
+};
+const ids = TRACKS.map(({ id }) => id);
+
+test('left alone, the music plays all six tracks in order and starts again, in one context', async (t) => {
+  clock(t);
+  const heard = [];
+  const music = createAmbientMusic({ AudioContext: LiveAudio, page, onChange: () => { if (music?.track && heard.at(-1) !== music.track.id) heard.push(music.track.id); } });
+  assert.equal(music.track, null);
+  music.start();
+  await settle();
+  const [context] = LiveAudio.made;
+  listenOn(t, context, Math.ceil(TRACKS.reduce((sum, { seconds }) => sum + seconds, 0)) + 30);
+  assert.deepEqual(heard, [...ids, ids[0]], 'and the page is told each time');
+  assert.equal(music.status, 'playing');
+  assert.equal(LiveAudio.made.length, 1);
+});
+
+test('pressing a track plays it at once, even when the music was off', async (t) => {
+  clock(t);
+  const music = createAmbientMusic({ AudioContext: LiveAudio, page });
+  music.play('groove');
+  await settle();
+  const [context] = LiveAudio.made;
+  assert.equal(music.status, 'playing');
+  assert.equal(music.track.id, 'groove');
+  assert.ok(context.listen(3) > 0.01);
+
+  music.play('giants');
+  assert.equal(music.track.id, 'giants', 'a new press wins straight away');
+  assert.ok(context.listen(4) > 0.01);
+
+  // Off, then a track: it starts from its beginning, with nothing left of the old one.
+  music.stop();
+  t.mock.timers.tick(800);
+  await settle();
+  assert.equal(context.state, 'suspended');
+  const nodes = context.nodes;
+  for (const id of ids) music.play(id);
+  music.play('box');
+  await settle();
+  listenOn(t, context, 2);
+  assert.equal(music.track.id, 'box');
+  assert.ok(context.nodes < nodes * 2, `passed-over tracks are cleared away (${context.nodes})`);
+  assert.equal(LiveAudio.made.length, 1);
+
+  music.play('no such track');
+  assert.equal(music.track.id, 'box');
+});
+
+test('stopping keeps the place, and starting again carries on with the same track', async (t) => {
+  clock(t);
+  const music = createAmbientMusic({ AudioContext: LiveAudio, page });
+  music.play('comet');
+  await settle();
+  const [context] = LiveAudio.made;
+  listenOn(t, context, 100);
+  music.stop();
+  t.mock.timers.tick(800);
+  await settle();
+  t.mock.timers.tick(600000);
+  music.start();
+  await settle();
+  listenOn(t, context, 100);
+  assert.equal(music.track.id, 'comet');
+  listenOn(t, context, 70);
+  assert.equal(music.track.id, 'giants', 'the time spent off did not count');
+});
+
+test('repeat one stays with a favourite, and a change of mind counts even near the end', async (t) => {
+  clock(t);
+  const music = createAmbientMusic({ AudioContext: LiveAudio, page });
+  music.setMode('one');
+  assert.equal(LiveAudio.made.length, 0, 'choosing an order is not a request to play');
+  music.play('groove');
+  await settle();
+  const [context] = LiveAudio.made;
+  const { seconds } = music.track;
+  listenOn(t, context, seconds * 2.5);
+  assert.equal(music.track.id, 'groove');
+
+  // Three seconds from the end the repeat is already lined up. Changing the order replaces it.
+  listenOn(t, context, seconds * 3 - 3 - context.currentTime);
+  assert.equal(music.track.id, 'groove');
+  music.setMode('order');
+  assert.equal(music.track.id, 'groove', 'what is playing is left alone');
+  listenOn(t, context, 8);
+  assert.equal(music.track.id, ids[ids.indexOf('groove') + 1]);
+});
+
+test('shuffle plays all six before any returns', async (t) => {
+  clock(t);
+  const heard = [];
+  const music = createAmbientMusic({ AudioContext: LiveAudio, page, random: randomFrom(12) });
+  music.watch(() => { if (music.track && heard.at(-1) !== music.track.id) heard.push(music.track.id); });
+  music.setMode('shuffle');
+  music.start();
+  await settle();
+  listenOn(t, LiveAudio.made[0], 1580);
+  assert.equal(new Set(heard).size, 6);
+  assert.equal(heard.length, 6);
+  assert.notDeepEqual(heard, ids);
+});
+
+test('a hidden tab stops the clock, so no track is missed', async (t) => {
+  clock(t);
+  const music = createAmbientMusic({ AudioContext: LiveAudio, page });
+  music.play('moons');
+  await settle();
+  const [context] = LiveAudio.made;
+  listenOn(t, context, 200);
+  setHidden(true);
+  t.mock.timers.tick(200);
+  await settle();
+  assert.equal(context.state, 'suspended');
+  const waiting = context.oscillators.size;
+  listenOn(t, context, 3600);
+  assert.equal(context.oscillators.size, waiting, 'nothing is prepared while hidden');
+  setHidden(false);
+  await settle();
+  listenOn(t, context, 30);
+  assert.equal(music.track.id, 'moons');
+});
+
+test('reading aloud and volume carry over from one track to the next', async (t) => {
+  clock(t);
+  const music = createAmbientMusic({ AudioContext: LiveAudio, page });
+  music.setVolume(0.4);
+  music.setDucked(true);
+  music.play('groove');
+  await settle();
+  const [context] = LiveAudio.made;
+  const [, volume, duck] = outputChain(context);
+  music.play('box');
+  context.listen(1.5);
+  listenOn(t, context, Math.ceil(music.track.seconds));
+  assert.notEqual(music.track.id, 'box');
+  assert.ok(Math.abs(duck.gain.value - DUCKED) < 0.01);
+  assert.ok(Math.abs(volume.gain.value - loudness(0.4)) < 1e-3);
+});
+
+test('a watcher hears about every change until it stops watching', (t) => {
+  clock(t);
+  const music = createAmbientMusic({ AudioContext: LiveAudio, page });
+  let calls = 0;
+  const stop = music.watch(() => { calls += 1; });
+  assert.equal(calls, 1, 'once straight away');
+  music.setMode('shuffle');
+  music.setVolume(0.2);
+  assert.equal(calls, 3);
+  stop();
+  music.setMode('order');
+  music.play('quiet');
+  assert.equal(calls, 3);
+});
+
 // ---- The menu switch ---------------------------------------------------------------
 
 /** Just enough of an element for the helper in dom.js. */
@@ -362,6 +400,7 @@ test('the switch is off at first, says what the music is, and shows the volume o
   press();
   await settle();
   assert.equal(toggle.attributes['aria-checked'], 'true');
+  assert.match(toggle.textContent, /Space music.*Quiet Orbit.*On/);
   assert.equal(level.hidden, false);
   slider.value = '30';
   slider.dispatchEvent(new Event('input'));
@@ -391,9 +430,10 @@ test('there is no switch where music cannot work', () => {
 test('the app connects the music to the menu and to reading aloud, and nothing starts it', async () => {
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /installAmbientMusic\(document\.getElementById\('atlas-menu'\)\)/);
-  // Both voices quieten it: Listen in a panel, and the reading voice in Ask the Atlas.
-  assert.match(main, /const duckMusic = \(\) => music\.setDucked\(narrator\.speaking \|\| guideVoice\.state\.speaking\);/);
-  assert.match(main, /createNarrator\(\(\) => \{[^}]*duckMusic\(\);/);
-  assert.match(main, /guideVoice\.watch\(duckMusic\)/);
-  assert.doesNotMatch(main, /music\.(start|toggle)/);
+  // Every Listen button shares one voice. The music also drops while the microphone is on.
+  assert.match(main, /const duckMusic = \(\) => music\.setDucked\(guideVoice\.state\.speaking \|\| listening\.state\.active\);/);
+  assert.match(main, /guideVoice\.watch\(\(\) => \{[^}]*duckMusic\(\);/);
+  assert.match(main, /listening\.watch\(duckMusic\)/);
+  assert.doesNotMatch(main, /createNarrator/, 'a second voice would not be ducked');
+  assert.doesNotMatch(main, /music\.(start|toggle|play)/);
 });

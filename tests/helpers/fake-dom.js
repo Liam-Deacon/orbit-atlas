@@ -51,6 +51,11 @@ class Node {
     for (const node of nodes) { node.remove(); node.parentElement = this; }
     this.childNodes.unshift(...nodes);
   }
+  after(...items) {
+    const siblings = this.parentElement.childNodes;
+    const rest = siblings.slice(siblings.indexOf(this) + 1);
+    this.parentElement.append(...items, ...rest);
+  }
   scrollIntoView() {}
   remove() {
     if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this);
@@ -78,6 +83,8 @@ class Node {
   }
   getAttribute(name) { return this.attributes[name] ?? null; }
   removeAttribute(name) { delete this.attributes[name]; }
+  hasAttribute(name) { return name in this.attributes; }
+  toggleAttribute(name, on = !this.hasAttribute(name)) { this.flag(name, on); return on; }
   flag(name, on) { if (on) this.attributes[name] = ''; else delete this.attributes[name]; }
   get id() { return this.attributes.id ?? ''; }
   get hidden() { return 'hidden' in this.attributes; }

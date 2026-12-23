@@ -60,6 +60,11 @@ class Node {
     }
   }
   prepend(...items) { for (const item of [...items].reverse()) { if (item instanceof Node) { item.remove(); item.parentElement = this; this.childNodes.unshift(item); } else this.childNodes.unshift(String(item)); } }
+  after(...items) {
+    const siblings = this.parentElement.childNodes;
+    const rest = siblings.splice(siblings.indexOf(this) + 1);
+    this.parentElement.append(...items, ...rest);
+  }
   appendChild(item) { this.append(item); return item; }
   replaceChildren(...items) {
     for (const child of this.children) child.parentElement = null;

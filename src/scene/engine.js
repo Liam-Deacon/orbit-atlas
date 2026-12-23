@@ -10,9 +10,10 @@ import { SurfaceBaker, solidTexture } from './surfaces.js';
 import { createSolarStage } from './solar-stage.js';
 import { createDeepStage } from './deep-stage.js';
 import { createMoonStory, createSunStory } from './story-stages.js';
+import { TIMELAPSE_BUILDERS } from './timelapse/index.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const BUILDERS = { solar: createSolarStage, deep: createDeepStage, sunStory: createSunStory, moonStory: createMoonStory };
+const BUILDERS = { solar: createSolarStage, deep: createDeepStage, sunStory: createSunStory, moonStory: createMoonStory, ...TIMELAPSE_BUILDERS };
 
 // Shots framed relative to the Sun, so the light always falls the same way.
 export const SHOTS = {
@@ -29,10 +30,13 @@ export const SHOTS = {
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 export class SpaceEngine {
-  constructor({ canvas, labelRoot, nameOf, onSelect, onTick, onLost, calm = false }) {
+  /** onFrame(state) runs after each drawn frame. onTap(x, y) may return true to claim a tap. */
+  constructor({ canvas, labelRoot, nameOf, onSelect, onTick, onLost, onFrame, onTap, calm = false }) {
     this.canvas = canvas;
     this.onSelect = onSelect;
     this.onTick = onTick;
+    this.onFrame = onFrame;
+    this.onTap = onTap;
     this.calm = calm;
     this.low = window.matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
 
@@ -65,6 +69,8 @@ export class SpaceEngine {
     this.lookingAt = null;
     this.zoomGoal = null;
     this.warpTimer = 0;
+    this.moment = null;
+    this.framed = 0;
 
     this.days = 0;
     this.speed = 2;
@@ -142,7 +148,7 @@ export class SpaceEngine {
     canvas.addEventListener('pointerup', (event) => {
       active.delete(event.pointerId);
       if (tap && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 10 && event.timeStamp - tap.at < 500) {
-        const id = this.labels.pick(...local(event));
+        const id = this.onTap?.(...local(event)) ? null : this.labels.pick(...local(event));
         if (id) this.onSelect(id);
       }
       tap = null;
@@ -253,6 +259,7 @@ export class SpaceEngine {
       bottom: this.insets.bottom,
       right: this.insets.right,
     });
+    this.onFrame?.({ camera, ...this.size, insets: this.insets, bodies: stage.bodies, flying: Boolean(this.flight), dt });
     this.onTick?.(this.days);
     this.watchSpeed(elapsed);
   }
@@ -348,6 +355,7 @@ export class SpaceEngine {
     this.focus = null;
     this.flight = null;
     this.labels.setStage(this.stage);
+    if (this.moment?.stage === route.stage) this.stage.setMoment({ ...this.moment, instant: true });
     this.updateStage(0);
     this.focusOn(route, { instant, intro, arriving: true });
   }
@@ -367,6 +375,7 @@ export class SpaceEngine {
     this.focus = body;
     this.heading = null;
     this.zoomGoal = null;
+    this.framed = body.focusDistance;
     this.shotShift = view.shift;
     // Regions and stories contain things that move or grow, so stay well outside.
     if (route.view === 'story') this.controls.minDistance = view.distance * 0.25;
@@ -418,6 +427,7 @@ export class SpaceEngine {
   /** Keeps the camera with its moving destination, turning as it rounds its star. */
   follow(dt) {
     const { focus: body, controls, camera, offset } = this;
+    if (body.dolly) this.dolly(body);
     let turn = 0;
     if (body.light) {
       const lead = body.frame ?? body;
@@ -456,6 +466,26 @@ export class SpaceEngine {
     controls.target.copy(body.position);
     camera.position.copy(body.position).add(offset);
     controls.update(dt);
+  }
+
+  /** Time-lapse scenes grow and shrink. Moving in or out by the same ratio keeps the visitor's own zoom and angle. */
+  dolly(body) {
+    const ratio = body.focusDistance / this.framed;
+    this.framed = body.focusDistance;
+    if (ratio === 1) return;
+    this.controls.minDistance *= ratio;
+    if (this.flight) {
+      this.flight.offset.multiplyScalar(ratio);
+      return;
+    }
+    if (this.zoomGoal) this.zoomGoal *= ratio;
+    this.camera.position.sub(this.controls.target).multiplyScalar(ratio).add(this.controls.target);
+  }
+
+  /** moment: { stage, segment, choices, instant }. Kept, so a stage still being built starts in the right place. */
+  setMoment(moment) {
+    this.moment = moment;
+    if (this.stageName === moment.stage) this.stage.setMoment(moment);
   }
 
   // ---- Controls used by buttons and keys ------------------------------------

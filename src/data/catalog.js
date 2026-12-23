@@ -4,6 +4,7 @@ import { solarEntries } from './solar.js';
 import { deepEntries } from './deep.js';
 import { observatoryEntries } from './observatory.js';
 import { EVIDENCE, STORIES, getStory } from './stories.js';
+import { getTimelapse } from './timelapse.js';
 import { clamp } from '../lib/orbits.js';
 import { explorerEntries } from './explorer-catalog.js';
 import { exoticEntries } from './exotic-catalog.js';
@@ -121,6 +122,7 @@ export function routeToHash(route) {
     case 'overview': return `#${REGIONS[route.region].route}`;
     case 'place': return `#${route.id}`;
     case 'story': return `#story/${route.id}/${route.step + 1}`;
+    case 'timelapse': return `#time-lapse/${route.id}/${route.step + 1}`;
     default: return '';
   }
 }
@@ -137,6 +139,11 @@ export function parseRoute(hash) {
       const step = clamp((Number.parseInt(stepText, 10) || 1) - 1, 0, story.steps.length - 1);
       return { mode: 'story', id, step };
     }
+  }
+  if (value.startsWith('time-lapse/')) {
+    const [, id, stepText] = value.split('/');
+    const lapse = getTimelapse(id);
+    if (lapse) return { mode: 'timelapse', id, step: clamp((Number.parseInt(stepText, 10) || 1) - 1, 0, lapse.stages.length - 1) };
   }
   if (byId.has(value) && !byId.get(value).atlasOnly) return { mode: 'place', id: value };
   return { mode: 'hero' };

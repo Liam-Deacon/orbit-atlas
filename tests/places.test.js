@@ -104,6 +104,19 @@ test('touch targets are large enough and the launcher has a visible name at ever
   assert.match(html, /id="places-button" aria-label="All places"/, 'the icon-only size still has a name');
 });
 
+test('the six start buttons stay finger-sized, and share one sideways row on the shortest phones', () => {
+  const hero = html.slice(html.indexOf('id="hero"'), html.indexOf('</section>', html.indexOf('id="hero"')));
+  assert.equal(hero.match(/<button/g).length, 6);
+  for (const [name, width, height] of SCREENS) {
+    const screen = { width, height };
+    const row = cascade(rules, screen, ['.hero__actions']);
+    assert.ok(parseFloat(cascade(rules, screen, ['.button', '.hero .button'])['min-height']) >= 44, `${name} ${width} × ${height}`);
+    const short = width > height && height <= 360;
+    assert.equal(row['flex-wrap'], short ? 'nowrap' : 'wrap', `${name} ${width} × ${height}`);
+    if (short) assert.equal(row['overflow-x'], 'auto', 'buttons past the edge can still be reached');
+  }
+});
+
 // ---- Focus and touch ------------------------------------------------------------------
 
 const IDS = ['atlas-toggle', 'places-button', 'atlas-menu', 'atlas-scrim', 'home', 'atlas-places', 'atlas-encyclopedia', 'atlas-about', 'atlas-reset', 'places-dialog'];

@@ -174,6 +174,7 @@ test('a spin is either easy to follow or an even blur, never a false slow turn',
         const smear = globe.material.uniforms.smear.value;
         const perFrame = rate / Math.abs(spec.spin ?? spec.period) / 30;
         assert.ok(smear === 1 || perFrame < 0.1, `${spec.id} at ${speed.id} could look like it turns the wrong way`);
+        assert.equal(stage.bodies.get(spec.id).blurred, smear > 0, `${spec.id} at ${speed.id}: pins are told when they cannot be followed`);
         if (spec.stretch && smear === 1) near(globe.scale.x, globe.scale.z, 1e-9, spec.id);
       }
     }

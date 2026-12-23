@@ -1,29 +1,24 @@
 // Optional background music, made on the device with Web Audio. There are no
-// recordings or samples. It starts only when someone presses the switch.
+// recordings or samples. It starts only when someone presses a switch or a track.
 
-import { PHRASE_SECONDS, phraseAt } from '../lib/ambient-score.js';
+import { INSTRUMENTS } from '../data/soundtrack.js';
+import { TRACKS, createPlaylist } from '../lib/ambient-score.js';
 import { el } from './dom.js';
 
 export const CEILING = 0.7; // No sample can leave the synth louder than this.
 export const KNEE = 0.5; // Below this the safety curve changes nothing.
 export const DUCKED = 0.22; // Music level while text is read aloud.
 export const DEFAULT_VOLUME = 0.7;
+export const CHANGE = 1.2; // Seconds for a track to fade away when another is picked.
 
-const SEED = 2031;
-const MIX_LEVEL = 1.4; // Measured: the loudest moment in 40 minutes is 0.47, just under KNEE.
+const MIX_LEVEL = 1.4;
 const LOOKAHEAD = 8; // Seconds of music kept ready, so a busy page cannot cause gaps.
 const START_GRACE = 1500; // How long a device may take to start before we say it is paused.
+const SOON = 0.05;
 
-// Overtone strengths. Each list is scaled to add up to 1, so a wave never exceeds 1.
-const TIMBRES = {
-  bass: [1, 0.3, 0.1],
-  pad: [1, 0.42, 0.2, 0.1, 0.05, 0.025],
-  lead: [1, 0.18, 0.05],
-  shimmer: [1],
-};
-const SPACE_SEND = { bass: 0, pad: 0.3, lead: 0.6, shimmer: 0.9 };
 const SPACE_LINES = [0.197, 0.263, 0.337, 0.419];
 const SPACE_FEEDBACK = 0.74;
+const FALL = [[0.2, 0.45], [0.5, 0.14], [1, 0]]; // Straight lines that follow a plucked note as it fades.
 
 /** Straight through at normal levels, then a smooth bend that never passes CEILING. */
 export function guardCurve(points = 2049) {
@@ -36,10 +31,11 @@ export function guardCurve(points = 2049) {
 }
 
 /**
- * Builds the instrument on any audio context, including an offline one.
- * `scheduleUntil(time)` adds whole phrases until the music reaches that time.
+ * Builds the instruments on any audio context, including an offline one.
+ * `next(last)` names the track to play after `last`, or the opening track.
+ * `scheduleUntil(time)` adds whole passages until the music reaches that time.
  */
-export function createSoundscape(context, seed = SEED) {
+export function createSoundscape(context, next = createPlaylist().next) {
   const gain = (value) => {
     const node = context.createGain();
     node.gain.value = value;
@@ -78,59 +74,167 @@ export function createSoundscape(context, seed = SEED) {
     damp.connect(side).connect(mix);
   });
 
-  const warmth = lowpass(1100);
-  warmth.connect(mix);
-  const buses = {};
-  const waves = {};
-  for (const [layer, overtones] of Object.entries(TIMBRES)) {
-    const total = overtones.reduce((sum, value) => sum + value, 0);
-    waves[layer] = context.createPeriodicWave(
-      new Float32Array(overtones.length + 1),
-      Float32Array.from([0, ...overtones.map((value) => value / total)]),
-      { disableNormalization: true },
-    );
-    buses[layer] = gain(1);
-    buses[layer].connect(layer === 'pad' ? warmth : mix);
-    if (SPACE_SEND[layer]) (layer === 'pad' ? warmth : buses[layer]).connect(gain(SPACE_SEND[layer])).connect(space);
-  }
-
-  const playVoice = (voice, phraseStart) => {
-    const start = phraseStart + voice.start;
-    const release = start + voice.attack + voice.hold;
-    const end = release + voice.release;
-    const source = context.createOscillator();
-    source.setPeriodicWave(waves[voice.layer]);
-    source.frequency.value = voice.frequency;
-    source.detune.value = voice.cents;
-    const envelope = gain(0);
-    envelope.gain.setValueAtTime(0, start);
-    envelope.gain.linearRampToValueAtTime(voice.gain, start + voice.attack);
-    envelope.gain.setValueAtTime(voice.gain, release);
-    envelope.gain.linearRampToValueAtTime(0, end);
-    const pan = context.createStereoPanner();
-    pan.pan.value = voice.pan;
-    source.connect(envelope).connect(pan).connect(buses[voice.layer]);
-    source.onended = () => pan.disconnect();
-    source.start(start);
-    source.stop(end + 0.05);
+  const waves = new Map();
+  /** Overtones are scaled to add up to 1, so a wave never exceeds 1. */
+  const waveFor = (name) => {
+    if (!waves.has(name)) {
+      const { overtones } = INSTRUMENTS[name];
+      const total = overtones.reduce((sum, value) => sum + Math.abs(value), 0);
+      waves.set(name, context.createPeriodicWave(
+        new Float32Array(overtones.length + 1),
+        Float32Array.from([0, ...overtones.map((value) => value / total)]),
+        { disableNormalization: true },
+      ));
+    }
+    return waves.get(name);
   };
 
-  let index = 0;
-  let nextStart = context.currentTime + 0.05;
+  /** One playing of one track. It has its own faders, so it can leave without disturbing the next. */
+  const perform = (track, take, start) => {
+    const dry = gain(1);
+    const wet = gain(1);
+    dry.connect(mix);
+    wet.connect(space);
+    const buses = {};
+    const filters = [];
+    for (const name of track.instruments) {
+      const { tone, space: send } = INSTRUMENTS[name];
+      const bus = gain(track.level);
+      let out = bus;
+      if (tone) {
+        out = lowpass(tone);
+        out.frequency.setValueAtTime(tone, start);
+        filters.push({ frequency: out.frequency, tone });
+        bus.connect(out);
+      }
+      out.connect(dry);
+      if (send) out.connect(gain(send)).connect(wet);
+      buses[name] = bus;
+    }
+
+    const sources = new Set();
+    const playVoice = (voice, from) => {
+      const begin = from + voice.start;
+      const peak = begin + voice.attack;
+      const release = peak + voice.hold;
+      const end = release + voice.release;
+      const source = context.createOscillator();
+      source.setPeriodicWave(waveFor(voice.layer));
+      source.frequency.value = voice.frequency;
+      source.detune.value = voice.cents;
+      if (voice.bend) { // A soft thump: the pitch drops as it lands.
+        source.frequency.setValueAtTime(voice.frequency * voice.bend, begin);
+        source.frequency.linearRampToValueAtTime(voice.frequency, begin + 0.07);
+      }
+      const envelope = gain(0);
+      envelope.gain.setValueAtTime(0, begin);
+      envelope.gain.linearRampToValueAtTime(voice.gain, peak);
+      if (voice.pluck) {
+        for (const [part, level] of FALL) envelope.gain.linearRampToValueAtTime(voice.gain * level, release + voice.release * part);
+      } else {
+        envelope.gain.setValueAtTime(voice.gain, release);
+        envelope.gain.linearRampToValueAtTime(0, end);
+      }
+      const pan = context.createStereoPanner();
+      pan.pan.value = voice.pan;
+      source.connect(envelope).connect(pan).connect(buses[voice.layer]);
+      sources.add(source);
+      source.onended = () => {
+        pan.disconnect();
+        sources.delete(source);
+      };
+      source.start(begin);
+      source.stop(end + 0.05);
+    };
+
+    let index = 0;
+    const act = {
+      track, take, start,
+      clock: start, // When the next passage begins.
+      gone: Infinity, // When nothing of this can be heard any more.
+      leaving: false,
+      get finished() { return index === track.passages; },
+      playUntil(time) {
+        // If the page stalled past the plan, carry on from now instead of rushing to catch up.
+        if (act.clock < context.currentTime) act.clock = context.currentTime + SOON;
+        while (!act.finished && act.clock < time) {
+          const { voices, glow, seconds } = track.passage(index, take);
+          for (const voice of voices) playVoice(voice, act.clock);
+          index += 1;
+          act.clock += seconds;
+          for (const { frequency, tone } of filters) frequency.linearRampToValueAtTime(tone * glow, act.clock);
+        }
+        if (act.finished) act.gone = act.clock + SOON;
+      },
+      /** Fades out, and cancels every note that was still to come. */
+      leave(seconds) {
+        if (act.leaving) return;
+        const now = context.currentTime;
+        act.leaving = true;
+        act.gone = now + seconds;
+        for (const { gain: level } of [dry, wet]) {
+          level.setValueAtTime(seconds ? 1 : 0, now);
+          if (seconds) level.linearRampToValueAtTime(0, act.gone);
+        }
+        for (const source of sources) source.stop(act.gone + SOON);
+      },
+      close() {
+        dry.disconnect();
+        wet.disconnect();
+      },
+    };
+    return act;
+  };
+
+  let acts = []; // Everything that is playing, fading out or lined up, oldest first.
+  const takes = new Map();
+  const staying = () => acts.filter((act) => !act.leaving);
+  /** What can be heard now. Just after a change, that is the track on its way in. */
+  const current = () => staying().filter((act) => act.start <= context.currentTime).at(-1) ?? staying()[0] ?? null;
+
+  const begin = (start, last) => {
+    const track = next(last?.track ?? null);
+    const take = takes.get(track.id) ?? 0;
+    takes.set(track.id, take + 1);
+    const act = perform(track, take, start);
+    acts.push(act);
+    return act;
+  };
+  /** A track that nobody has heard yet goes at once, and its take is kept for next time. */
+  const dismiss = (act, seconds) => {
+    const unheard = act.start > context.currentTime;
+    act.leave(unheard ? 0 : seconds);
+    if (unheard) takes.set(act.track.id, act.take);
+  };
+
   return {
     duck: duck.gain,
     volume: volume.gain,
     fade: fade.gain,
+    get now() { return current(); },
     scheduleUntil(time) {
-      // If the page stalled past the plan, carry on from now instead of rushing to catch up.
-      if (nextStart < context.currentTime) nextStart = context.currentTime + 0.05;
-      while (nextStart < time) {
-        const phrase = phraseAt(index, seed);
-        for (const voice of phrase.voices) playVoice(voice, nextStart);
-        warmth.frequency.linearRampToValueAtTime(phrase.warmth, nextStart + PHRASE_SECONDS);
-        index += 1;
-        nextStart += PHRASE_SECONDS;
+      const { currentTime } = context;
+      acts = acts.filter((act) => {
+        if (act.gone <= currentTime) act.close();
+        return act.gone > currentTime;
+      });
+      let act = staying().at(-1) ?? begin(currentTime + SOON);
+      act.playUntil(time);
+      while (act.finished && act.clock < time) {
+        act = begin(Math.max(act.clock, currentTime), act);
+        act.playUntil(time);
       }
+    },
+    /** Forgets a track that was lined up but has not begun, so a new playing order counts at once. */
+    replan() {
+      const playing = current();
+      for (const act of staying()) if (act !== playing) dismiss(act, 0);
+    },
+    /** Fades out whatever is playing and moves to the next track. 0 seconds is for when it is already silent. */
+    skip(seconds) {
+      const last = current();
+      for (const act of staying()) dismiss(act, seconds);
+      begin(context.currentTime + Math.max(SOON, seconds / 2), last);
     },
   };
 }
@@ -146,13 +250,15 @@ function glide(context, param, target, seconds) {
 }
 
 /**
- * Playback and its rules. `wanted` is only ever changed by start() and stop(), so
+ * Playback and its rules. `wanted` is only ever changed by start(), play() and stop(), so
  * a returning tab or a finished phone call can never turn on music that is off.
  *
  * status: 'off' | 'starting' | 'playing' | 'paused' (tab hidden)
  *   | 'blocked' (the device stopped it) | 'unsupported'
  */
-export function createAmbientMusic({ AudioContext = globalThis.AudioContext, page = document, onChange = () => {} } = {}) {
+export function createAmbientMusic({ AudioContext = globalThis.AudioContext, page = document, onChange = () => {}, random = Math.random } = {}) {
+  const playlist = createPlaylist(TRACKS, random);
+  const watchers = new Set([onChange]);
   let context = null;
   let sound = null;
   let wanted = false;
@@ -160,12 +266,18 @@ export function createAmbientMusic({ AudioContext = globalThis.AudioContext, pag
   let stalled = false;
   let ducked = false;
   let volume = DEFAULT_VOLUME;
+  let announced = null;
   let planTimer = 0;
   let graceTimer = 0;
   let suspendTimer = 0;
 
   const audible = () => wanted && !page.hidden;
   const quietly = (promise) => promise?.catch(() => {}); // The result is read from context.state.
+  const track = () => sound?.now?.track ?? null;
+  const changed = () => {
+    announced = track();
+    for (const watcher of [...watchers]) watcher();
+  };
 
   const status = () => {
     if (failed) return 'unsupported';
@@ -179,11 +291,14 @@ export function createAmbientMusic({ AudioContext = globalThis.AudioContext, pag
     clearTimeout(graceTimer);
     graceTimer = setTimeout(() => {
       stalled = context.state !== 'running';
-      onChange();
+      changed();
     }, START_GRACE);
   };
 
-  const plan = () => sound.scheduleUntil(context.currentTime + LOOKAHEAD);
+  const plan = () => {
+    sound.scheduleUntil(context.currentTime + LOOKAHEAD);
+    if (track() !== announced) changed(); // One track has given way to the next.
+  };
 
   /** Makes the sound match what was asked for. Safe to call at any time. */
   const sync = () => {
@@ -203,23 +318,33 @@ export function createAmbientMusic({ AudioContext = globalThis.AudioContext, pag
       glide(context, sound.fade, 0, wanted ? 0.03 : 0.12);
       suspendTimer = setTimeout(() => quietly(context.suspend()), wanted ? 200 : 800);
     }
-    onChange();
+    changed();
   };
 
   const open = () => {
     context = new AudioContext({ latencyHint: 'playback' });
-    sound = createSoundscape(context);
+    sound = createSoundscape(context, playlist.next);
     sound.volume.value = loudness(volume);
     sound.duck.value = ducked ? DUCKED : 1;
     context.addEventListener('statechange', () => {
       if (audible() && context.state !== 'running') allowTimeToStart();
-      onChange();
+      changed();
     });
   };
 
   const music = {
+    tracks: TRACKS,
     get status() { return status(); },
     get volume() { return volume; },
+    get mode() { return playlist.mode; },
+    /** The track that is playing, or that would carry on. null before the first start. */
+    get track() { return track(); },
+    /** Runs `watcher` now and after every change. Returns a function that stops it. */
+    watch(watcher) {
+      watchers.add(watcher);
+      watcher();
+      return () => watchers.delete(watcher);
+    },
     /** Call this from a press. Phones refuse to start sound any other way. */
     start() {
       if (failed) return;
@@ -230,7 +355,7 @@ export function createAmbientMusic({ AudioContext = globalThis.AudioContext, pag
           quietly(context?.close());
           context = null;
           failed = true;
-          onChange();
+          changed();
           return;
         }
       }
@@ -246,9 +371,23 @@ export function createAmbientMusic({ AudioContext = globalThis.AudioContext, pag
       if (wanted && status() !== 'blocked') music.stop();
       else music.start();
     },
+    /** Plays one track from its beginning, turning the music on if needed. Also only from a press. */
+    play(id) {
+      if (failed || !playlist.choose(id)) return;
+      sound?.skip(context.state === 'running' ? CHANGE : 0);
+      music.start();
+    },
+    /** 'order', 'shuffle' or 'one'. What is playing carries on; this decides what follows. */
+    setMode(mode) {
+      playlist.setMode(mode);
+      sound?.replan();
+      if (sound && audible()) plan();
+      changed();
+    },
     setVolume(value) {
       volume = Math.min(1, Math.max(0, Number(value) || 0));
       if (sound) glide(context, sound.volume, loudness(volume), 0.05);
+      changed();
     },
     /** Lowers the music while something is being read aloud. */
     setDucked(speaking) {
@@ -265,45 +404,55 @@ export function createAmbientMusic({ AudioContext = globalThis.AudioContext, pag
   return music;
 }
 
+// ---- Controls ---------------------------------------------------------------------------
+
 const LABEL = 'Original synthesized soundscape';
 const NOTES = { starting: 'Starting', blocked: 'Paused by this device. Press to resume.', unsupported: 'Music is not available in this browser' };
 
-/** Adds the switch and volume slider to the end of the Atlas menu. */
-export function installAmbientMusic(menu, options = {}) {
-  const music = createAmbientMusic({ ...options, onChange: () => render() });
-  if (music.status === 'unsupported') return music; // Nothing to offer, like Listen without a voice.
+export const isOn = ({ status }) => status === 'starting' || status === 'playing' || status === 'paused';
 
-  const note = el('span', { id: 'atlas-music-note' }, LABEL);
+/** The on/off switch, with a line that says what is playing. `id` keeps two switches apart. */
+export function musicSwitch(music, id) {
+  const note = el('span', { id: `${id}-note` }, LABEL);
   const lamp = el('i', { class: 'music__lamp', 'aria-hidden': 'true' }, 'Off');
   const toggle = el('button', {
-    type: 'button', id: 'atlas-music', class: 'music__switch', role: 'switch', 'aria-checked': 'false',
-    'aria-labelledby': 'atlas-music-name', 'aria-describedby': 'atlas-music-note', onclick: () => music.toggle(),
-  }, el('b', { id: 'atlas-music-name' }, 'Space music'), note, lamp);
-
-  const percent = Math.round(music.volume * 100);
-  const slider = el('input', {
-    type: 'range', min: '0', max: '100', step: '5', value: String(percent), 'aria-valuetext': `${percent}%`,
-    oninput: () => {
-      music.setVolume(slider.value / 100);
-      slider.setAttribute('aria-valuetext', `${slider.value}%`);
-    },
-  });
-  const level = el('label', { class: 'music__volume', hidden: true }, el('span', {}, 'Volume'), slider);
+    type: 'button', id, class: 'music__switch', role: 'switch', 'aria-checked': 'false',
+    'aria-labelledby': `${id}-name`, 'aria-describedby': `${id}-note`, onclick: () => music.toggle(),
+  }, el('b', { id: `${id}-name` }, 'Space music'), note, lamp);
   const alert = el('p', { class: 'sr', role: 'status' });
 
-  function render() {
-    const { status } = music;
-    const on = status === 'starting' || status === 'playing' || status === 'paused';
+  music.watch(() => {
+    const { status, track } = music;
+    const on = isOn(music);
     toggle.setAttribute('aria-checked', String(on));
     toggle.disabled = status === 'unsupported';
     // "Paused", not "Off": it may carry on by itself when the device gives sound back.
     lamp.textContent = on ? 'On' : status === 'blocked' ? 'Paused' : 'Off';
-    note.textContent = NOTES[status] ?? LABEL;
-    level.hidden = !on;
+    note.textContent = NOTES[status] ?? (on && track ? `${track.name} · ${track.mood}` : LABEL);
     const problem = status === 'blocked' || status === 'unsupported' ? NOTES[status] : '';
     if (alert.textContent !== problem) alert.textContent = problem;
-  }
+  });
+  return [toggle, alert];
+}
 
+/** A volume slider. Any number of them stay in step. */
+export function volumeSlider(music) {
+  const slider = el('input', { type: 'range', min: '0', max: '100', step: '5', oninput: () => music.setVolume(slider.value / 100) });
+  music.watch(() => {
+    const percent = String(Math.round(music.volume * 100));
+    if (slider.value !== percent) slider.value = percent;
+    slider.setAttribute('aria-valuetext', `${percent}%`);
+  });
+  return el('label', { class: 'music__volume' }, el('span', {}, 'Volume'), slider);
+}
+
+/** Adds the switch and volume slider to the end of the Atlas menu. */
+export function installAmbientMusic(menu, options = {}) {
+  const music = createAmbientMusic(options);
+  if (music.status === 'unsupported') return music; // Nothing to offer, like Listen without a voice.
+  const [toggle, alert] = musicSwitch(music, 'atlas-music');
+  const level = volumeSlider(music);
+  music.watch(() => { level.hidden = !isOn(music); });
   menu.append(el('div', { class: 'music', role: 'group', 'aria-label': 'Sound' }, toggle, level, alert));
   return music;
 }

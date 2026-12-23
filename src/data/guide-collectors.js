@@ -10,6 +10,7 @@
 import { PLANET_IDS, standing } from '../lib/planet-stats.js';
 import { EXOTIC_SOURCES, NEBULAE_INTRO, NEBULA_TYPES, SYSTEMS_INTRO, SYSTEM_NOTES } from './exotic-catalog.js';
 import { ORIGINS_CHAPTERS, ORIGINS_INTRO } from './origins.js';
+import { COAST, LIFE_STEPS } from './life-history.js';
 import { METRICS, PLANET_SOURCES, focusTitle, sourcesForValue, valueStatement } from './planet-metrics.js';
 import { CLAIM_TYPES, PUZZLES } from './planet-puzzles.js';
 
@@ -203,4 +204,24 @@ function collectSystems(add) {
   }
 }
 
-export const PAGE_COLLECTORS = [collectRankings, collectPuzzles, collectOrigins, collectNebulae, collectSystems];
+function collectLife(add) {
+  for (const item of [...LIFE_STEPS, COAST]) {
+    const topic = `life:${item.id}`;
+    const route = article('life', item.id);
+    const base = { topic, route, sources: item.sources };
+    const aliases = item.id === 'coast' ? ['early life on coastlines', 'microbes on the shore', 'shallow water life', 'why life flourished on coastlines'] : [];
+    add.topic({ id: topic, name: item.title, group: 'life', kind: 'Life on Earth', route, aliases, concept: true });
+    add.section({ ...base, field: 'overview', heading: item.title, lead: item.when ?? '', reveal: [item.title],
+      text: { little: item.little, junior: item.junior, teen: item.teen, science: item.teen },
+      status: item.level, ...(item === COAST ? { note: COAST.caution.more, mustSay: true } : {}) });
+    if (item.evidence) add.section({ ...base, field: 'evidence', heading: 'Evidence and interpretation',
+      reveal: ['Evidence and interpretation'], text: { science: item.evidence }, only: 'science' });
+  }
+  const base = { topic: 'life:coast', route: article('life', COAST.id), sources: COAST.sources };
+  for (const reason of COAST.reasons) add.section({ ...base, field: 'evidence', heading: reason.title, reveal: [reason.title],
+    text: { little: reason.little, junior: reason.more }, note: COAST.caution.more, mustSay: true });
+  add.section({ ...base, field: 'open', heading: 'What this does not show', reveal: ['What this does not show'],
+    text: { little: COAST.caution.little, junior: COAST.caution.more }, status: 'open' });
+}
+
+export const PAGE_COLLECTORS = [collectRankings, collectPuzzles, collectOrigins, collectNebulae, collectSystems, collectLife];

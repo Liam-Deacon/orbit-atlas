@@ -37,12 +37,14 @@ import { ORIGINS_SEARCH } from '../data/origins.js';
 import { EXOTIC_NEBULA_SCENES } from '../art/origins-scenes.js';
 import { chapterButton, renderNebulae, renderOrigins, renderSystems, systemExhibit } from './origins.js';
 import './origins.css';
+import { renderLife } from './life-timeline.js';
+import { lifeStepFor } from '../data/life-history.js';
 import { el } from './dom.js';
 
 const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES, EXOTIC_NEBULA_SCENES);
 const appendContent = (parent, ...items) => parent.append(...items.filter(Boolean));
 const links = (urls) => el('ul', {}, urls.map(({title,url}) => el('li', {}, el('a', {href:url,target:'_blank',rel:'noopener noreferrer'}, title))));
-const tabs = [['planets','Planets'],['compare','Compare Planets'],['puzzles','Planet Puzzles'],['origins','Cosmic Origins'],['earth-history','Earth History'],['stars','Stars'],['star-types','Star Types'],['nebulae','Nebulae'],['systems','Planet Systems'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['small-bodies','Asteroids & Comets'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
+const tabs = [['planets','Planets'],['compare','Compare Planets'],['puzzles','Planet Puzzles'],['origins','Cosmic Origins'],['earth-history','Earth History'],['life','Life on Earth'],['stars','Stars'],['star-types','Star Types'],['nebulae','Nebulae'],['systems','Planet Systems'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['small-bodies','Asteroids & Comets'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
 const articles = Object.fromEntries(CATALOG.map(e=>[e.id,e]));
 for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',NEBULAE],['blackhole',BLACK_HOLES],['idea',IDEAS]]) {
   for (const extra of collection) {
@@ -74,7 +76,8 @@ export function explorerFigure(entry) {
       el('a',{href:typeof source==='string'?source:source.url,target:'_blank',rel:'noopener noreferrer'},credit)));
 }
 
-export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, ask }) {
+/** `voice` is the Listen button's handoff. `hush` silences every voice, and runs whenever the page changes. */
+export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, visitLapse, ask, voice = null, hush = () => voice?.stop(), showPoint = null }) {
   const dialog=el('dialog',{class:'dialog atlas-library','aria-labelledby':'atlas-library-title'});
   const heading=el('h2',{id:'atlas-library-title'},'Orbit Encyclopedia');
   const body=el('div',{class:'dialog__body'});
@@ -89,10 +92,14 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, ask
   function dismiss() { history.replaceState(null,'',location.pathname+location.search+oldHash); dialog.close(); }
   dialog.addEventListener('cancel', (ev)=>{ev.preventDefault();dismiss();});
   dialog.addEventListener('close',()=>{
+    hush();
     if(originFocus?.isConnected)originFocus.focus();
     // Changing the reading age in here redraws the panel. If that left focus nowhere, find the same button again.
     else if(originKey&&document.activeElement===document.body)document.querySelector(`.panel [data-key="${originKey}"]`)?.focus();
   });
+  // Whatever opens next takes focus, so the close handler must not take it back.
+  const leaveFocus = () => {originFocus=null;originKey='';};
+  const toGlobe = showPoint && (target => {leaveFocus();dismiss();showPoint(target);});
   function open(category='planets', id='') {
     if(!dialog.open){oldHash=path()?'':location.hash;originFocus=document.activeElement;originKey=originFocus?.dataset?.key??'';dialog.showModal();}
     const url='#encyclopedia/'+category+(id?'/'+id:'');
@@ -108,6 +115,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, ask
   function render(category,id){
     if(!tabs.some(([t])=>t===category))category='planets';
     page={category,id};
+    hush();
     const nav=el('nav',{class:'atlas-library__nav','aria-label':'Encyclopedia sections'},tabs.map(([key,title])=>button(title,()=>open(key),{'aria-current':category===key?'page':null})));
     const age=el('select',{'aria-label':'Encyclopedia reading age',onchange:(event)=>{
       const scroll=body.scrollTop; setLevel(event.target.value); render(category,id); body.scrollTop=scroll; body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();
@@ -124,6 +132,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, ask
       if(id==='weather'){renderWeather(content,{level:getLevel(),open});return;}
       renderEarth(content,id);return;
     }
+    if(category==='life'){renderLife(content,{id,level:getLevel(),open,voice,showPoint:toGlobe});return;}
     if(category==='science'){
       renderScience(content,{id,level:getLevel(),open,
         showDetail:()=>{setLevel('science');render(category,id);body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();},
@@ -240,8 +249,11 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, ask
       EARTH_STAGES.map(x=>el('option',{value:x.id,selected:x.id===e.id},x.name)));
     const mainPicture=sceneFigure(EARTH_SCENES,e.scenes[0].id,e.scenes[0].alt,e.scenes[0].caption);
     parent.append(el('div',{class:'atlas-library__nav'},
+      ...(visitLapse?[button('3D time-lapse',()=>{leaveFocus();dismiss();visitLapse(e.id);})]:[]),
       button('Pangaea to today',()=>open('earth-history','drift')),
-      button('Weather in motion',()=>open('earth-history','weather'))));
+      button('Weather in motion',()=>open('earth-history','weather')),
+      button('Life on Earth timeline',()=>open('life',lifeStepFor(e).id)),
+      ...(toGlobe?[button('See this chapter’s pins on the globe',()=>toGlobe({body:'earth',chapter:e.id}))]:[])));
     parent.append(el('p',{class:'atlas-strapline'},'EARTH HISTORY · '+(i+1)+' / '+EARTH_STAGES.length),
       el('h3',{},e.name),el('p',{},e.when),mainPicture,
       el('label',{},'Jump to a time: ',select),controls,
@@ -333,11 +345,13 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, ask
     ...journeyRows(JOURNEYS),
     ...ORIGINS_SEARCH,
     ...starTypes.map(e=>({id:e.id,name:e.name,kind:'Star types guide',aliases:e.aliases??[],region:'learn',category:'star-types'})),
+    {id:'',name:'Life on Earth timeline',kind:'Illustrated timeline',aliases:['origin of life','first life','evolution','stromatolites','mass extinctions'],region:'learn',category:'life'},
+    {id:'coast',name:'Why did early life do well at the coast?',kind:'Life on Earth timeline',aliases:['coastline','tidal pools','microbial mats'],region:'learn',category:'life'},
     {id:'',name:'Types of stars',kind:'Star types guide',aliases:['stellar classification','star types','spectral classes'],region:'learn',category:'star-types'},
     ...COMPARE_SEARCH,
   ];
   const openObject = id => articles[id] && open(categoryFor(articles[id]),id);
   // `articles` and `body` let Ask the Atlas index what is really here and point at it.
   // Its `close` leaves focus alone, because the caller is about to move it.
-  return {open,openObject,readLocation,searchExtras,articles,body,close:()=>{if(dialog.open){originFocus=null;dismiss();}}};
+  return {open,openObject,readLocation,searchExtras,articles,body,close:()=>{if(dialog.open){leaveFocus();dismiss();}}};
 }

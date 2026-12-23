@@ -5,7 +5,9 @@ import { el, orb } from './dom.js';
 import { SOLAR_BODIES } from '../data/bodies.js';
 import { getEntry } from '../data/catalog.js';
 import { getStory } from '../data/stories.js';
+import { getTimelapse } from '../data/timelapse.js';
 import { TAU, lapProgress } from '../lib/orbits.js';
+import { drawScene } from './timelapse-picture.js';
 
 const PLANETS = SOLAR_BODIES.filter((body) => !body.parent && !body.minor);
 const SVG = 'http://www.w3.org/2000/svg';
@@ -18,6 +20,9 @@ function svg(tag, attributes) {
 
 export class FlatView {
   constructor({ root, onTick, onSelect, calm = false }) {
+    this.flat = true;
+    this.route = null;
+    this.moment = null;
     this.root = root;
     this.onTick = onTick;
     this.onSelect = onSelect;
@@ -56,10 +61,20 @@ export class FlatView {
     return map;
   }
 
+  /** Time-lapses: one drawing per stage, swapped when the stage on show changes. */
+  setMoment({ stage, segment }) {
+    const changed = this.moment?.stage !== stage || this.moment.active !== segment.active;
+    this.moment = { stage, active: segment.active };
+    if (changed && this.route?.view === 'timelapse' && this.route.stage === stage) this.goTo(this.route);
+  }
+
   goTo(route) {
+    this.route = route;
     this.scale = 1;
     let picture;
-    if (route.view === 'story') {
+    if (route.view === 'timelapse') {
+      picture = drawScene(getTimelapse(route.id).stages[this.moment?.active ?? 0].scenes[0], 'flat');
+    } else if (route.view === 'story') {
       const step = getStory(route.id).steps[route.step];
       picture = orb({ swatch: step.swatch, shape: route.stage === 'sunStory' ? 'star' : 'sphere' }, 'orb--huge');
       this.scale = step.scale;

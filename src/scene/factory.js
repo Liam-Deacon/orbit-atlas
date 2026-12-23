@@ -260,10 +260,13 @@ export function createPoints(ctx, count, make, options) {
 const inward = new THREE.Vector3();
 const untilt = new THREE.Quaternion();
 
+/** The angle about an upright axis that points +X back at whatever `offset` is measured from. */
+export const facingAngle = (offset) => Math.atan2(offset.z, -offset.x);
+
 /** Turns a tidally locked world about its own axis so its +X side faces the thing it orbits. */
 export function faceToward(planet, offset, turnsPerSecond) {
   inward.copy(offset).applyQuaternion(untilt.copy(planet.tilt.quaternion).invert());
-  planet.turn(Math.atan2(inward.z, -inward.x), turnsPerSecond);
+  planet.turn(facingAngle(inward), turnsPerSecond);
 }
 
 /** Frees everything a stage created. Shared sphere geometry is left alone. */

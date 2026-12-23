@@ -595,10 +595,12 @@ button:disabled { opacity: 0.35; cursor: default; }
 /* Phones on their side: one slim row of controls. */
 @media (max-height: 540px) and (orientation: landscape) {
   .top { padding-top: calc(6px + var(--safe-t)); }
-  .hero { bottom: calc(var(--deck-h) + 6px); max-width: 330px; }
+  /* Six buttons in two rows, so the greeting stays below the header. */
+  .hero { bottom: calc(var(--deck-h) + 6px); max-width: 440px; }
   .hero h2 { font-size: 2rem; }
   .hero p { margin: 4px 0 10px; font-size: 1rem; }
-  .hero .button { min-height: 48px; padding: 0 18px; font-size: 1rem; }
+  .hero__actions { gap: 6px; }
+  .hero .button { gap: 6px; min-height: 44px; padding: 0 11px; font-size: 0.86rem; white-space: nowrap; }
   .console { display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 22px; }
   .tabs { flex: none; gap: 0; }
   .tab { padding: 0 11px; font-size: 0.86rem; }
@@ -633,6 +635,12 @@ button:disabled { opacity: 0.35; cursor: default; }
   .ride { top: calc(60px + var(--safe-t)); grid-template-columns: 74px auto; padding: 8px 12px 8px 8px; }
   .ride__detail { min-height: 0; }
   .ride__actions { margin: 0; }
+}
+/* Too short for two rows of buttons: one row that scrolls sideways. */
+@media (max-height: 360px) and (orientation: landscape) {
+  .hero__actions { flex-wrap: nowrap; margin: -4px; padding: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .hero__actions::-webkit-scrollbar { display: none; }
+  .hero .button { flex: none; }
 }
 
 /* ---- Calm motion --------------------------------------------------------------------------------- */

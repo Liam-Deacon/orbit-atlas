@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { NOISE } from './glsl.js';
 import { createEarthMask } from './earth-mask.js';
+import { TIMELAPSE_SURFACES } from './timelapse/surfaces.js';
 
 const HELPERS = /* glsl */ `
 uniform float uSeed;
@@ -392,6 +393,8 @@ const SURFACES = {
     col += (hash13(vec3(gl_FragCoord.xy, 3.0)) - 0.5) / 170.0;
     return vec4(col, 1.0);
   `,
+
+  ...TIMELAPSE_SURFACES,
 };
 
 const VERTEX = /* glsl */ `

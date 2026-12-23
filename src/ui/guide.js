@@ -8,6 +8,7 @@ import { buildGuideContent, labFor } from '../data/guide-index.js';
 import { MAX_QUESTION, answerQuestion, contextFor, createGuide, nextQuestions, sourceKind, topicOnPage } from '../lib/guide-search.js';
 import { describeResearch } from '../lib/guide-research.js';
 import { el, icon } from './dom.js';
+import { createTalkControls } from './guide-listen.js';
 import { createResearchPanel } from './guide-research-panel.js';
 import { createListenButton, createVoiceControls } from './guide-voice.js';
 
@@ -72,15 +73,17 @@ const external = ({ title, url }) => el('a', { href: url, target: '_blank', rel:
  * `openArticle(category, id)`, `openPlace(id)` and `openStory(id, step)` go to a page
  * and return the element that shows it. `articles` is the encyclopedia's live table.
  *
- * Three extras are optional, and the guide works in full without them:
+ * Four extras are optional, and the guide works in full without them:
  * `voice`      from createGuideVoice(). Reads a reply when asked. Replaces `narrator` here.
- * `research`   from createGuideResearch(). Adds a search outside the atlas, off until used.
+ * `listening`  from createGuideListening(). Adds a microphone button, only in browsers that can
+ *              turn speech into words on the device. It stays off until that button is pressed.
+ * `research`  from createGuideResearch(). Adds a search outside the atlas, off until used.
  * `loadModel`  loads the code for on-device summaries. It runs when the window first opens
  *              in a mode that offers them, never at startup, and downloads no model.
  */
 export function installGuide({
   getLevel, setLevel, openArticle, openPlace, openStory, articles, categoryFor, collectors,
-  narrator = null, voice = null, research = null, suspendView = () => {}, resumeView = () => {}, model = null,
+  narrator = null, voice = null, listening = null, research = null, suspendView = () => {}, resumeView = () => {}, model = null,
   loadModel = async () => (await import('../lib/guide-model.js')).createOnDeviceModel(),
 }) {
   let guide = null;
@@ -115,11 +118,20 @@ export function installGuide({
   const privacy = el('p', { class: 'guide__small', id: 'guide-privacy' });
 
   // Outside search and the reading voice stay folded away until someone wants them.
-  const panel = research && createResearchPanel({ research, getLevel, onAutomatic: drawPrivacy, onResult: (result) => voice?.readReply(describeResearch(result)) });
+  // A search can finish late, so its result is not read out over someone who is speaking.
+  const readResult = (result) => { if (!listening?.state.active) voice?.readReply(describeResearch(result)); };
+  const panel = research && createResearchPanel({ research, getLevel, onAutomatic: drawPrivacy, onResult: readResult });
   const outside = panel && el('details', { class: 'grownups guide__outside' }, el('summary', {}, 'Search outside the atlas (optional)'), panel.element);
   const voiceControls = voice && createVoiceControls(voice);
   const voiceFold = voice && el('details', { class: 'grownups guide__voice' }, el('summary', {}, 'Reading voice'), voiceControls.element);
-  const log = el('div', { class: 'dialog__body guide__log', role: 'region', 'aria-label': 'Conversation', tabindex: '0' }, intro, answers, outside, voiceFold);
+  const input = el('input', {
+    id: 'guide-question', type: 'text', maxlength: MAX_QUESTION, autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send',
+    placeholder: 'Ask about space, Earth or dinosaurs', 'aria-describedby': 'guide-privacy',
+  });
+  // Folding this away turns the microphone off, so it is never on without its sign and Stop button.
+  const talkFold = listening?.state.supported && el('details', { class: 'grownups guide__talk', ontoggle: () => { if (!talkFold.open) listening.cancel(); } },
+    el('summary', {}, 'Ask by voice (optional)'), createTalkControls(listening, { field: input }).element);
+  const log = el('div', { class: 'dialog__body guide__log', role: 'region', 'aria-label': 'Conversation', tabindex: '0' }, intro, answers, outside, voiceFold, talkFold);
 
   /** Says what leaves the device, and changes as soon as that does. */
   function drawPrivacy() {
@@ -138,10 +150,6 @@ export function installGuide({
   voice?.watch(drawPrivacy);
 
   const subject = el('div', { class: 'guide__subject', hidden: true });
-  const input = el('input', {
-    id: 'guide-question', type: 'text', maxlength: MAX_QUESTION, autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send',
-    placeholder: 'Ask about space, Earth or dinosaurs', 'aria-describedby': 'guide-privacy',
-  });
   const form = el('form', { class: 'guide__form', onsubmit: submit }, subject,
     el('div', { class: 'guide__row' }, el('label', { class: 'sr', for: input.id }, 'Your question'), input, el('button', { type: 'submit', class: 'button button--amber' }, 'Ask')),
     privacy);
@@ -341,7 +349,9 @@ export function installGuide({
   /** What is read out: the atlas's own words, never an AI summary. */
   const spoken = (answer) => [answer.message, ...answer.passages.map((passage) => [passage.lead, passage.quote].filter(Boolean).join('. '))].join(' ');
 
+  /** Also called by Listen buttons elsewhere in the atlas, which use this same voice. */
   function chooseVoice() {
+    if (!dialog.open) open();
     voiceFold.open = true;
     voiceControls.focus();
     say(`${voice.state.notice} Choose the voice first if that is all right.`);
@@ -492,10 +502,11 @@ export function installGuide({
     say(ai.state === 'done' ? `AI-generated summary. It can be wrong. ${ai.sentences.map(({ text }) => text).join(' ')}` : ai.message);
   }
 
-  /** Stops a summary, an outside search, and any reading aloud this window started. */
+  /** Stops a summary, an outside search, the microphone and any reading aloud. */
   function stopWork() {
     job?.abort();
     panel?.cancel();
+    listening?.cancel();
     voice?.stop();
     if (speaking) narrator.stop();
   }
@@ -524,6 +535,7 @@ export function installGuide({
     drawSubject();
     refreshLast();
     if (!dialog.open) {
+      voice?.stop(); // Its Stop button is about to be covered up.
       dialog.showModal();
       viewport?.addEventListener('resize', fit);
       viewport?.addEventListener('scroll', fit);
@@ -549,6 +561,7 @@ export function installGuide({
   return {
     open,
     close,
+    chooseVoice,
     narratorChanged,
     levelChanged() {
       mode.value = getLevel();
