@@ -179,10 +179,7 @@ function placeButton(entry, className, onclick) {
 function renderDock() {
   if (ui.dock.dataset.region !== state.region) {
     ui.dock.dataset.region = state.region;
-    ui.dock.replaceChildren(
-      el('button', { type: 'button', class: 'dock__item dock__item--all', id: 'places-button', onclick: openPlaces }, el('span', { class: 'dock__grid' }, icon('grid')), el('span', {}, 'All places')),
-      ...DOCK[state.region].map((id) => placeButton(getEntry(id), 'dock__item', () => navigate({ mode: 'place', id }))),
-    );
+    ui.dock.replaceChildren(...DOCK[state.region].map((id) => placeButton(getEntry(id), 'dock__item', () => navigate({ mode: 'place', id }))));
     ui.dock.scrollLeft = 0;
   }
   const current = state.route.mode === 'place' ? state.route.id : null;
@@ -412,7 +409,7 @@ function visitObject(id, {focusPanel=true} = {}) {
 
 function openPlaces() {
   return renderPlaces({
-    dialog: ui['places-dialog'], region: state.region,
+    dialog: ui['places-dialog'],
     searchExtras: encyclopedia.searchExtras,
     openArticle: (category,id) => encyclopedia.open(category,id),
     navigate: route => route.mode === 'place' ? visitObject(route.id) : navigate(route,{focusPanel:true}),

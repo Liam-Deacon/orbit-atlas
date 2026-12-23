@@ -1,0 +1,149 @@
+/* All places: one launcher and one panel, both held to the top-left corner. */
+
+/* The launcher sits beside the Atlas button in every mode. It used to scroll with
+   the dock, and it vanished whenever a phone hid the dock behind an open sheet. */
+.places-launch {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-height: 46px;
+  margin-right: auto;
+  padding: 0 15px 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--glass);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.places-launch .icon { width: 22px; height: 22px; color: var(--blue); }
+.places-launch__short { display: none; }
+.places-launch[aria-expanded="true"] { border-color: #77b6d2; background: #223d5b; }
+@media (hover: hover) { .places-launch:hover { background: rgba(44, 84, 150, 0.75); } }
+
+/* The panel hangs below the launcher. It clears the Atlas button above it, the
+   information panel on the right and, where there is height, the controls below. */
+#places-dialog {
+  --places-left: calc(20px + var(--safe-l));
+  --places-top: calc(76px + var(--safe-t));
+  --places-room: calc(100dvh - var(--places-top) - 10px - var(--safe-b));
+  --places-width: min(430px, calc(100vw - 40px - var(--safe-l) - var(--safe-r)));
+  --places-height: min(var(--places-room), max(360px, calc(100dvh - var(--places-top) - var(--deck-h) - 12px)));
+  position: fixed;
+  inset: var(--places-top) auto auto var(--places-left);
+  width: var(--places-width);
+  max-width: none;
+  height: var(--places-height);
+  max-height: none;
+  margin: 0;
+  border-radius: 22px;
+}
+#places-dialog::backdrop { background: rgba(2, 5, 13, 0.5); }
+#places-dialog .dialog__head { justify-content: flex-start; padding: 8px 10px 5px 16px; }
+#places-dialog .dialog__head h2 { font-size: 1.3rem; }
+.finder__count { margin-right: auto; padding-top: 0.25em; color: var(--muted); font-size: 0.81rem; }
+.finder__controls { flex: none; display: grid; gap: 6px; min-width: 0; padding: 2px 14px 9px; border-bottom: 1px solid var(--line); }
+.finder__controls input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid #6c8db6;
+  border-radius: 12px;
+  color: var(--text);
+  background: #142340;
+  font-size: 1rem;
+}
+.finder__controls input::placeholder { color: #a9bddc; }
+.finder__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.finder__tab {
+  min-height: 44px;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.12;
+}
+.finder__tab:focus-visible { outline-offset: -3px; }
+.finder__tab[aria-pressed="true"] { color: #e8f6ff; border-color: #77b6d2; background: #223d5b; }
+@media (hover: hover) and (pointer: fine) { .finder__tab { min-height: 36px; } }
+.finder__results { flex: 1; min-height: 0; padding: 12px 14px 20px; scrollbar-gutter: stable; }
+.finder__results .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.finder__empty { max-width: 42ch; padding: 10px 0; color: var(--muted); }
+.finder__card { min-width: 0; min-height: 56px; padding: 7px 9px; gap: 8px; font-size: 0.92rem; }
+.finder__card:focus-visible { outline-offset: -3px; }
+.finder__card > span:last-child { min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.finder__card small { display: block; color: var(--muted); font-size: 0.76rem; font-weight: 500; }
+.finder__card > .orb { font-size: 25px; }
+.finder__card > .icon { width: 25px; color: #a9d9ff; }
+
+/* While the panel is open, nothing half-shows from behind its edge. */
+body:has(#places-dialog[open]) :is(.hero, .notice, .ride) { visibility: hidden; }
+
+/* Side-by-side layouts: stop short of an open information panel. */
+@media not all and (max-width: 820px) and (orientation: portrait) {
+  [data-panel="open"] #places-dialog {
+    --places-width: max(280px, min(430px, calc(100vw - clamp(320px, 31vw, 420px) - 52px - var(--safe-l) - var(--safe-r))));
+  }
+}
+@media (min-width: 900px) and (min-height: 541px) {
+  /* Room for both: the ride display moves over instead of being covered. */
+  body:has(#places-dialog[open]) .ride { visibility: visible; left: calc(466px + var(--safe-l)); }
+}
+
+@media (max-width: 820px) and (orientation: portrait) {
+  #places-dialog {
+    --places-left: calc(10px + var(--safe-l));
+    --places-top: calc(60px + var(--safe-t));
+    --places-width: min(560px, calc(100vw - 20px - var(--safe-l) - var(--safe-r)));
+  }
+  /* An open sheet leaves too little room above it, so it steps aside as well. */
+  [data-panel="open"] #places-dialog { --places-height: var(--places-room); }
+  body[data-panel="open"]:has(#places-dialog[open]) :is(.panel, .deck) { visibility: hidden; }
+}
+/* Too short to fit above the bottom controls: use the full height instead. */
+@media (max-height: 740px) {
+  #places-dialog { --places-height: var(--places-room); }
+  body:has(#places-dialog[open]) .deck { visibility: hidden; }
+}
+@media (max-width: 430px) {
+  .top { gap: 6px; }
+  .brand button { padding: 0 7px 0 4px; gap: 3px; }
+  .brand__mark { width: 28px; height: 28px; }
+  .places-launch { gap: 5px; padding: 0 11px 0 8px; }
+  .places-launch__full { display: none; }
+  .places-launch__short { display: inline; }
+}
+@media (max-width: 350px) {
+  .places-launch { justify-content: center; width: 46px; padding: 0; }
+  .places-launch__short { display: none; }
+  .finder__results .cards { grid-template-columns: minmax(0, 1fr); }
+  .finder__card { min-height: 48px; }
+}
+
+/* Phones on their side: search and Close share a row, and filters scroll sideways. */
+@media (max-height: 540px) and (orientation: landscape) {
+  #places-dialog, [data-panel="open"] #places-dialog {
+    --places-top: calc(62px + var(--safe-t));
+    --places-width: min(460px, calc(58vw - 46px - var(--safe-l) - var(--safe-r)));
+  }
+  #places-dialog[open] { display: grid; grid-template: "controls head" auto "results results" minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  #places-dialog .dialog__head { grid-area: head; align-items: flex-start; padding: 6px 8px 0 0; }
+  #places-dialog .dialog__head :is(h2, .finder__count) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .finder__controls { grid-area: controls; gap: 4px; padding: 6px 8px 6px 10px; border-bottom: 0; }
+  .finder__controls input { min-height: 44px; }
+  .finder__tabs { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .finder__tabs::-webkit-scrollbar { display: none; }
+  .finder__tab { flex: none; min-height: 40px; padding-inline: 11px; }
+  .finder__results { grid-area: results; padding: 6px 10px 14px; border-top: 1px solid var(--line); }
+}
+
+/* With an on-screen keyboard the panel fills what is left, from the same corner. */
+#places-dialog[data-keyboard] { top: var(--finder-top); height: var(--finder-height); }
+#places-dialog[data-keyboard="compact"] .finder__tabs { display: none; }
+#places-dialog[data-keyboard="compact"] .dialog__head { padding-block: 4px; }
+#places-dialog[data-keyboard="compact"] .finder__controls { gap: 1px; padding-block: 1px 3px; }

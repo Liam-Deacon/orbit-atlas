@@ -1,20 +1,13 @@
 // Navigation and on-device search. No index requests, timers or saved search history.
-import { CATALOG, REGIONS, getEntry, groupsIn, neighborOf } from '../data/catalog.js';
-import { STORIES } from '../data/stories.js';
+import { REGIONS, neighborOf } from '../data/catalog.js';
 import { el, icon, orb } from './dom.js';
+import { PLACE_FILTERS, placeIndex } from '../lib/place-index.js';
 import { rankEntries, searchText } from '../lib/place-search.js';
-
-const HINTS = {
-  'milky-way': ['Milky Way Galaxy'], andromeda: ['M31', 'NGC 224'], whirlpool: ['M51', 'NGC 5194'],
-  'orion-nebula': ['M42', 'NGC 1976'], 'proxima-centauri': ['Alpha Centauri C'], polaris: ['North Star', 'Pole Star'],
-  moon: ['Luna', 'Earth Moon'], sun: ['Sol'], 'sagittarius-a-star': ['Sgr A*', 'Sgr A'],
-};
-const FILTERS = [
-  ['all', 'All'], ['solar', 'Solar System'], ['deep', 'Deep Space'], ['learn', 'Guides'],
-];
+import './places.css';
 
 export function installAtlasMenu({ home, encyclopedia, compare, places, about, reset = () => document.getElementById('reset').click() }) {
   const toggle = document.getElementById('atlas-toggle');
+  const placesButton = document.getElementById('places-button');
   const menu = document.getElementById('atlas-menu');
   const scrim = document.getElementById('atlas-scrim');
   const close = ({ returnFocus = false } = {}) => {
@@ -36,6 +29,12 @@ export function installAtlasMenu({ home, encyclopedia, compare, places, about, r
     if (event.key !== 'Escape' || menu.hidden) return;
     event.preventDefault();
     close({ returnFocus: true });
+  });
+  placesButton.prepend(icon('grid'));
+  placesButton.addEventListener('click', () => {
+    close();
+    placesButton.focus({ preventScroll: true }); // Safari does not focus a clicked button.
+    places();
   });
   for (const [id, action] of Object.entries({ home, 'atlas-places': places, 'atlas-encyclopedia': encyclopedia, 'atlas-compare': compare, 'atlas-about': about, 'atlas-reset': reset })) {
     document.getElementById(id).addEventListener('click', () => {
@@ -60,54 +59,31 @@ export function renderPlaceNavigation(entry, visit) {
   }
 }
 
-function dataForFinder(searchExtras) {
-  const names = Object.fromEntries(Object.keys(REGIONS).map((region) => [region, Object.fromEntries(groupsIn(region).map(({ id, name }) => [id, name]))]));
-  const catalog = CATALOG.map((entry) => ({
-    ...entry,
-    type: 'place',
-    groupName: names[entry.region]?.[entry.group] ?? REGIONS[entry.region]?.name,
-    parentName: getEntry(entry.parent)?.name,
-    aliases: [...(Array.isArray(entry.aliases) ? entry.aliases : []), ...(HINTS[entry.id] ?? [])],
-    category: undefined, // Catalog-only items go through visitObject, which knows their article route.
-  })).filter((entry) => !entry.atlasOnly || !searchExtras.some((extra) => extra.id === entry.id));
-  const stories = STORIES.map((story) => ({ ...story, type: 'story', kind: 'Interactive story', groupName: 'Stories', region: 'learn' }));
-  const guides = searchExtras.map((entry) => ({
-    ...entry,
-    type: 'article',
-    region: entry.region ?? (entry.category === 'galaxies' || entry.category === 'stars' ? 'deep' : 'learn'),
-    groupName: entry.groupName ?? ({ galaxies: 'Galaxies', stars: 'Stars', 'star-types': 'Star types' }[entry.category] || 'Guides'),
-    aliases: [...(Array.isArray(entry.aliases) ? entry.aliases : []), ...(HINTS[entry.id] ?? [])],
-  }));
-  const ids = new Set();
-  return [...catalog, ...stories, ...guides].filter((entry) => {
-    // IDs may have independent routes (e.g. a Moon formation story and guide).
-    const key = `${entry.type}:${entry.category ?? ''}:${entry.id}`;
-    if (ids.has(key)) return false;
-    ids.add(key);
-    return true;
-  });
-}
-
 export function renderPlaces({ dialog, navigate, searchExtras = [], openArticle }) {
   if (dialog.open) return;
-  const entries = dataForFinder(searchExtras);
-  const launcher = document.activeElement?.matches('#atlas-toggle, #places-button') ? document.activeElement
-    : [document.getElementById('places-button'), document.getElementById('atlas-toggle')].find((node) => node?.getClientRects().length);
-  launcher?.focus({ preventScroll: true });
+  const entries = placeIndex(searchExtras);
+  const placesButton = document.getElementById('places-button');
+  // The Atlas menu can open the finder too, and focus goes back to whichever was used.
+  const launcher = document.activeElement?.matches('#atlas-toggle') ? document.activeElement : placesButton;
+  launcher.focus({ preventScroll: true });
   let picked = false;
-  let filter = 'all';
+  let filter = PLACE_FILTERS[0];
   const input = el('input', {
-    id: 'places-search', type: 'search', placeholder: 'Try Europa, M31 or red dwarf',
+    id: 'places-search', type: 'search', placeholder: 'Try Halley, Europa or M31',
     autocomplete: 'off', spellcheck: 'false', 'aria-controls': 'places-results',
   });
   const close = el('button', { type: 'button', class: 'round round--small', 'aria-label': 'Close place finder', onclick: () => dialog.close() }, icon('close'));
   const title = el('h2', { id: 'places-title', tabindex: '-1', autofocus: true }, 'All places');
   const count = el('p', { class: 'finder__count', role: 'status' });
   const results = el('div', { id: 'places-results', class: 'dialog__body finder__results' });
-  const tabs = FILTERS.map(([id, label]) => el('button', {
-    type: 'button', class: 'finder__tab', 'aria-pressed': String(id === filter), dataset: { filter: id },
-    onclick: () => { filter = id; refresh(); },
-  }, label));
+  const tabs = PLACE_FILTERS.map((item) => el('button', {
+    type: 'button', class: 'finder__tab', dataset: { filter: item.id },
+    onclick: (event) => {
+      filter = item;
+      refresh();
+      event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    },
+  }, item.label));
   const choose = (entry) => {
     picked = true;
     input.blur();
@@ -122,13 +98,13 @@ export function renderPlaces({ dialog, navigate, searchExtras = [], openArticle 
   el('span', {}, el('b', {}, entry.name), el('small', {}, [entry.kind, entry.parentName].filter(Boolean).join(' · ') || entry.groupName)));
   let matches = [];
   const refresh = () => {
-    tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.filter === filter)));
+    tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.filter === filter.id)));
     const searching = Boolean(searchText(input.value));
-    matches = rankEntries(entries.filter((entry) => filter === 'all' || entry.region === filter), input.value);
+    matches = rankEntries(entries.filter(filter.test), input.value);
     count.textContent = `${matches.length} ${searching ? matches.length === 1 ? 'match' : 'matches' : matches.length === 1 ? 'entry' : 'entries'}`;
     results.scrollTop = 0;
     if (!matches.length) {
-      results.replaceChildren(el('p', { class: 'finder__empty' }, filter === 'all' ? 'No matches. Try another name or a shorter term.' : 'No matches in this section. Switch to All to search every place and guide.'));
+      results.replaceChildren(el('p', { class: 'finder__empty' }, filter.id === 'all' ? 'No matches. Try another name or a shorter term.' : 'No matches in this section. Switch to All to search every place and guide.'));
       return;
     }
     if (searching) {
@@ -159,11 +135,20 @@ export function renderPlaces({ dialog, navigate, searchExtras = [], openArticle 
       choose(matches[0]);
     }
   });
+  results.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const cards = [...results.querySelectorAll('button')];
+    const at = cards.indexOf(document.activeElement);
+    if (at < 0) return;
+    event.preventDefault();
+    if (event.key === 'ArrowDown') cards[Math.min(at + 1, cards.length - 1)].focus();
+    else (cards[at - 1] ?? input).focus();
+  });
   // Keep the launcher stable; filtering only swaps its scrolling results region.
   dialog.replaceChildren(
-    el('div', { class: 'dialog__head' }, title, close),
+    el('div', { class: 'dialog__head' }, title, count, close),
     el('div', { class: 'finder__controls' }, el('label', { class: 'sr', for: input.id }, 'Search places and guides'), input,
-      el('div', { class: 'finder__tabs', role: 'group', 'aria-label': 'Filter results' }, tabs), count),
+      el('div', { class: 'finder__tabs', role: 'group', 'aria-label': 'Filter results' }, tabs)),
     results,
   );
   refresh();
@@ -180,10 +165,15 @@ export function renderPlaces({ dialog, navigate, searchExtras = [], openArticle 
     viewport?.removeEventListener('resize', fit);
     viewport?.removeEventListener('scroll', fit);
     dialog.removeAttribute('data-keyboard');
-    if (!picked) (launcher?.getClientRects().length ? launcher : document.getElementById('atlas-toggle'))?.focus({ preventScroll: true });
+    placesButton.setAttribute('aria-expanded', 'false');
+    if (!picked) launcher.focus({ preventScroll: true });
   }, { once: true });
   viewport?.addEventListener('resize', fit);
   viewport?.addEventListener('scroll', fit);
   dialog.showModal();
+  placesButton.setAttribute('aria-expanded', 'true');
+  // Typing can start at once with a mouse and keyboard. On touch the title keeps
+  // focus, so the on-screen keyboard stays away until the search box is tapped.
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) input.focus({ preventScroll: true });
   fit();
 }

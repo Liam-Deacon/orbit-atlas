@@ -369,9 +369,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .dock__item:focus-visible { outline-offset: -3px; }
 .dock__item .orb { font-size: 38px; }
 .dock__item[aria-current] { background: rgba(92, 200, 255, 0.2); color: #fff; }
-.dock__grid { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 13px; background: rgba(92, 200, 255, 0.16); color: var(--blue); }
-.dock__item--all { position: sticky; left: 0; z-index: 1; background: #0d1830; }
-@media (hover: hover) { .dock__item:hover { background: rgba(120, 165, 240, 0.18); } .dock__item--all:hover { background: #16264a; } }
+@media (hover: hover) { .dock__item:hover { background: rgba(120, 165, 240, 0.18); } }
 
 /* ---- Information panel --------------------------------------------------------- */
 
@@ -573,7 +571,7 @@ button:disabled { opacity: 0.35; cursor: default; }
   .console { padding: 5px; border-radius: 20px; }
   .dock { margin-top: 1px; padding-block: 0; }
   .dock__item { min-width: 61px; min-height: 56px; gap: 2px; padding: 4px 5px; border-radius: 14px; font-size: 0.72rem; }
-  .dock__item .orb, .dock__grid { font-size: 28px; width: 28px; height: 28px; border-radius: 9px; }
+  .dock__item .orb { font-size: 28px; }
   .tabs { gap: 2px; }
   .tab { flex: 1; padding: 0 8px; font-size: 0.93rem; }
   .ride { left: 12px; right: 12px; top: calc(70px + var(--safe-t)); grid-template-columns: 92px 1fr; padding: 10px 14px 12px 10px; }
@@ -606,7 +604,7 @@ button:disabled { opacity: 0.35; cursor: default; }
   .tab { padding: 0 11px; font-size: 0.86rem; }
   .dock { margin: 0; padding: 0; }
   .dock__item { min-height: 54px; min-width: 60px; gap: 2px; padding: 3px 6px; font-size: 0.72rem; }
-  .dock__item .orb, .dock__grid { font-size: 26px; width: 26px; height: 26px; border-radius: 9px; }
+  .dock__item .orb { font-size: 26px; }
   .deck { gap: 6px; padding-bottom: calc(6px + var(--safe-b)); }
   .panel { top: calc(62px + var(--safe-t)); bottom: calc(8px + var(--safe-b)); width: 42vw; }
   [data-mode="place"] .cluster { gap: 4px; }
@@ -673,77 +671,3 @@ button:disabled { opacity: 0.35; cursor: default; }
 }
 .atlas-library__age { display:flex; align-items:center; gap:.55rem; color:#c4d7f3; font-size:.84rem; margin:.15rem 0 .6rem; }
 .atlas-library__age select { min-height:36px; padding:.25rem .42rem; }
-
-/* Searchable atlas index: controls are fixed within the dialog, only results scroll. */
-#places-dialog {
-  height: min(710px, calc(100dvh - 24px - var(--safe-t) - var(--safe-b)));
-  width: min(850px, calc(100vw - 24px - var(--safe-l) - var(--safe-r)));
-}
-.finder__controls {
-  flex: none;
-  display: grid;
-  gap: 6px;
-  padding: 2px 26px 8px;
-  border-bottom: 1px solid var(--line);
-}
-.finder__controls input {
-  width: 100%;
-  min-width: 0;
-  min-height: 46px;
-  padding: 8px 12px;
-  border: 1px solid #6c8db6;
-  border-radius: 12px;
-  color: var(--text);
-  background: #142340;
-  font-size: 1rem;
-}
-.finder__controls input::placeholder { color: #a9bddc; }
-.finder__tabs { display: flex; gap: 4px; flex-wrap: wrap; }
-.finder__tab {
-  min-height: 44px;
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--muted);
-  font-size: .86rem;
-  font-weight: 700;
-  line-height: 1.12;
-}
-.finder__tab[aria-pressed=true] { color: #e8f6ff; border-color: #77b6d2; background: #223d5b; }
-.finder__count { color: var(--muted); font-size: .81rem; min-height: 1.5em; }
-.finder__results { flex: 1; min-height: 0; padding-top: 12px; scrollbar-gutter: stable; }
-.finder__empty { max-width: 42ch; color: var(--muted); padding: 10px 0; }
-.finder__card { min-width: 0; min-height: 60px; }
-.finder__card > span:last-child { min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
-.finder__card small { display: block; color: var(--muted); font-size: .76rem; font-weight: 500; }
-.finder__card > .orb { font-size: 30px; }
-.finder__card > .icon { width: 30px; color: #a9d9ff; }
-@media (max-width: 620px) {
-  #places-dialog { border-radius: 19px; }
-  #places-dialog .dialog__head { padding: 8px 11px 5px 13px; }
-  #places-dialog .dialog__head h2 { font-size: 1.27rem; }
-  .finder__controls { padding-inline: 12px; }
-  .finder__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .finder__tab { padding-inline: 3px; font-size: .75rem; }
-  .finder__results { padding-inline: 12px; }
-  .finder__results .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .finder__card { padding: 7px; gap: 6px; font-size: .88rem; }
-  .finder__card > .orb { font-size: 23px; }
-  .finder__card > .icon { width: 23px; }
-}
-@media (max-width: 350px) {
-  .finder__results .cards { grid-template-columns: minmax(0, 1fr); }
-  .finder__card { min-height: 48px; }
-}
-
-#places-dialog[data-keyboard] {
-  position: fixed;
-  inset: var(--finder-top) auto auto 50%;
-  height: var(--finder-height);
-  max-height: none;
-  margin: 0;
-  transform: translateX(-50%);
-}
-#places-dialog[data-keyboard="compact"] .finder__tabs { display: none; }
-#places-dialog[data-keyboard="compact"] .dialog__head { padding-block: 4px; }
-#places-dialog[data-keyboard="compact"] .finder__controls { gap: 1px; padding-block: 1px 3px; }

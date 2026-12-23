@@ -1,0 +1,21 @@
+/* Measured, interpreted and unknown keep their own words and their own edge. */
+.ledger { display: grid; gap: .5rem; margin-block: .75rem; }
+.ledger__row { padding: .6rem .85rem; border: 1px solid #527bb06b; border-left: 4px solid var(--edge); border-radius: 12px; background: #15304b66; }
+.ledger__row--measured { --edge: #8fe3b4; }
+.ledger__row--inferred { --edge: #5cc8ff; border-left-style: dashed; }
+.ledger__row--unknown { --edge: #ffb648; border-left-style: dotted; }
+.ledger dt { color: var(--edge); font-size: .9rem; font-weight: 750; }
+.ledger dd { margin: .15rem 0 0; line-height: 1.5; }
+.ledger dd + dd { margin-top: .4rem; }
+[data-level="little"] .ledger dd { font-size: 1.14rem; }
+
+.small-body__safety { margin-block: .75rem; padding: .7rem .9rem; border-radius: 12px; background: #17392f; color: #d9f7e7; line-height: 1.5; }
+.small-body__safety b { color: #a6efc7; }
+.small-body__figure { margin-block: .75rem; }
+.small-body__intro { display: grid; gap: .5rem; }
+.small-body__intro .atlas-library__cards { margin-block: .2rem .4rem; }
+
+/* Small pictures for the finder: an uneven rock, and an icy head with a tail. */
+.orb--rock i { inset: .1em .04em; border-radius: 58% 42% 47% 53% / 46% 57% 43% 54%; transform: rotate(-14deg); }
+.orb--comet i { inset: .4em .5em .16em .06em; }
+.orb--comet::before { content: ""; z-index: -1; inset: .34em -.06em .1em .2em; border-radius: 0; background: linear-gradient(90deg, var(--c1), var(--c2) 40%, transparent); clip-path: polygon(0 30%, 100% 0, 100% 78%, 0 74%); opacity: .8; transform: rotate(-32deg); transform-origin: 0 60%; }

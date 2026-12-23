@@ -29,12 +29,16 @@ import { renderScience } from './science-labs.js';
 import { COMPARE_SEARCH, renderCompare, renderMetricTiles, renderPuzzleLinks, renderPuzzles } from './planet-compare.js';
 import { keepPlainFact } from '../data/planet-metrics.js';
 import './planet-compare.css';
+import { SMALL_BODY_SETS, isSmallBody } from '../data/small-bodies.js';
+import { JOURNEYS } from '../data/journeys.js';
+import { articleRow, journeyRows } from '../lib/place-index.js';
+import { smallBodiesIntro, smallBodyNotes } from './small-bodies.js';
 import { el } from './dom.js';
 
 const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES);
 const appendContent = (parent, ...items) => parent.append(...items.filter(Boolean));
 const links = (urls) => el('ul', {}, urls.map(({title,url}) => el('li', {}, el('a', {href:url,target:'_blank',rel:'noopener noreferrer'}, title))));
-const tabs = [['planets','Planets'],['compare','Compare Planets'],['puzzles','Planet Puzzles'],['earth-history','Earth History'],['stars','Stars'],['star-types','Star Types'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
+const tabs = [['planets','Planets'],['compare','Compare Planets'],['puzzles','Planet Puzzles'],['earth-history','Earth History'],['stars','Stars'],['star-types','Star Types'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['small-bodies','Asteroids & Comets'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
 const articles = Object.fromEntries(CATALOG.map(e=>[e.id,e]));
 for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',NEBULAE],['blackhole',BLACK_HOLES],['idea',IDEAS]]) {
   for (const extra of collection) {
@@ -42,7 +46,7 @@ for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',
     articles[extra.id] = {...entry, ...extra, group, artOnly: !entry, introHistory: entry?.history};
   }
 }
-export const categoryFor = e => ({star:'stars',nebula:'stars',galaxy:'galaxies',planet:'planets',dwarf:'dwarf-worlds',candidate:'dwarf-worlds'})[e.group] ?? 'more';
+export const categoryFor = e => ({star:'stars',nebula:'stars',galaxy:'galaxies',planet:'planets',dwarf:'dwarf-worlds',candidate:'dwarf-worlds',asteroid:'small-bodies',comet:'small-bodies',interstellar:'small-bodies'})[e.group] ?? 'more';
 const value = (number) => number.toLocaleString('en-GB',{maximumSignificantDigits:5});
 
 function sceneFigure(table,id,description, caption=description) {
@@ -131,6 +135,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
       category==='planets'&&el('div',{class:'atlas-library__cards'},button('Compare the planets',()=>open('compare')),button('Solve planet puzzles',()=>open('puzzles'))),
       category==='stars'&&button('Learn the types of stars',()=>open('star-types')),
       category==='dwarf-worlds'&&el('p',{},'Compare recognised dwarf planets with candidates such as Sedna. Candidate status is not a formal designation.'),
+      category==='small-bodies'&&smallBodiesIntro({open}),
       tour&&button(tour.title+' · Illustrated tour',()=>open(category,tour.pages[0][0])),search,results);
     const items=Object.values(articles).filter(e=>categoryFor(e)===category);
     const draw=()=>{
@@ -143,7 +148,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
       });
       if(!shown.length){results.replaceChildren(el('p',{},'No matching topics.'));return;}
       const cards=(list)=>el('div',{class:'atlas-library__cards'},list.map(e=>button(e.name,()=>open(category,e.id))));
-      const sections=category==='stars'?STAR_SETS:category==='galaxies'?GALAXY_SETS:[];
+      const sections=category==='stars'?STAR_SETS:category==='galaxies'?GALAXY_SETS:category==='small-bodies'?SMALL_BODY_SETS:[];
       const grouped=sections.map(set=>{
         const list=shown.filter(e=>e.set===set.id);
         return list.length?el('section',{},el('h4',{},set.name),el('p',{},set.text),cards(list)):null;
@@ -186,7 +191,8 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
           button('All Sun illustrations',()=>{dismiss();visitStory('sun-future');}),
           button('All Moon illustrations',()=>{dismiss();visitStory('moon-origin');}),
           button('Star tour',()=>open('stars','star-birth')),
-          button('Galaxy tour',()=>open('galaxies','galaxy-home'))),
+          button('Galaxy tour',()=>open('galaxies','galaxy-home')),
+          button('Asteroids and comets',()=>open('small-bodies'))),
         el('div',{class:'lab-gallery-grid'},
           sceneFigure(STORY_SCENES,'moon-impact','An artist’s reconstruction of a giant collision.'),
           sceneFigure(EARTH_SCENES,'cretaceous','T. rex and Triceratops in a reconstruction of the late Cretaceous.'),
@@ -256,6 +262,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
       el('h3',{},e.name),e.line&&el('p',{},e.line),text&&text!==e.line&&el('p',{},text),
       !e.artOnly&&!e.atlasOnly&&button('Visit in the sky',()=>{dismiss();visit(e.id);}),
       renderMetricTiles(e.id,{level,open}),renderPuzzleLinks(e.id,{open}));
+    if(isSmallBody(e))parent.append(...smallBodyNotes(e,{level,open}));
     parent.append(renderExplorerDetails(e,{wow:fact,level,facts:(e.facts??[]).map(([label,value])=>({label,value}))},{
       onPlace: id=>{ const target=articles[id]; if(target)open(categoryFor(target),id); }, onEncyclopedia: open,
     }));
@@ -311,7 +318,8 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     parent.append(el('h4',{},'Sources'),links(sources));
   }
   const searchExtras=[
-    ...Object.values(articles).filter(e=>e.artOnly||e.atlasOnly).map(e=>({id:e.id,name:e.name,kind:e.kind??'Encyclopedia topic',aliases:e.aliases??[],region:e.region??'deep',category:categoryFor(e)})),
+    ...Object.values(articles).filter(e=>e.artOnly||e.atlasOnly).map(e=>articleRow(e,categoryFor(e))),
+    ...journeyRows(JOURNEYS),
     ...starTypes.map(e=>({id:e.id,name:e.name,kind:'Star types guide',aliases:e.aliases??[],region:'learn',category:'star-types'})),
     {id:'',name:'Types of stars',kind:'Star types guide',aliases:['stellar classification','star types','spectral classes'],region:'learn',category:'star-types'},
     ...COMPARE_SEARCH,

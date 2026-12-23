@@ -7,6 +7,7 @@ import { EVIDENCE, STORIES, getStory } from './stories.js';
 import { clamp } from '../lib/orbits.js';
 import { explorerEntries } from './explorer-catalog.js';
 import { objectScience } from './science-reading.js';
+import { smallBodyEntries } from './small-bodies.js';
 
 const extensionFor = (id) => observatoryEntries.find((entry) => entry.id === id);
 const deepTour = deepEntries.flatMap((entry) => {
@@ -15,7 +16,7 @@ const deepTour = deepEntries.flatMap((entry) => {
   return [entry];
 });
 
-export const CATALOG = [...solarEntries, ...deepTour, ...explorerEntries];
+export const CATALOG = [...solarEntries, ...deepTour, ...explorerEntries, ...smallBodyEntries];
 const byId = new Map(CATALOG.map((entry) => [entry.id, entry]));
 
 export const REGIONS = Object.freeze({
@@ -45,6 +46,9 @@ export const GROUPS = Object.freeze({
     ['dwarf', 'Dwarf planets'],
     ['candidate', 'Dwarf planet candidates'],
     ['region', 'Belts and clouds'],
+    ['asteroid', 'Asteroids'],
+    ['comet', 'Comets'],
+    ['interstellar', 'Interstellar visitors'],
   ],
   deep: [
     ['galaxy', 'Galaxies'],
@@ -144,7 +148,7 @@ export function validateCatalog(entries = CATALOG, stories = STORIES) {
   const official = (source) => {
     try {
       const url = new URL(source.url);
-      return Boolean(source.title) && url.protocol === 'https:' && (url.hostname === 'nasa.gov' || url.hostname.endsWith('.nasa.gov') || /(^|\.)(esa\.int|esahubble\.org|stsci\.edu|eso\.org|noirlab\.edu|caltech\.edu|iau\.org|si\.edu|nature\.com|iop\.org|sciencedirect\.com|arxiv\.org|hawaii\.edu|doi\.org)$/.test(url.hostname));
+      return Boolean(source.title) && url.protocol === 'https:' && (url.hostname === 'nasa.gov' || url.hostname.endsWith('.nasa.gov') || /(^|\.)(esa\.int|jaxa\.jp|esahubble\.org|stsci\.edu|eso\.org|noirlab\.edu|caltech\.edu|iau\.org|si\.edu|nature\.com|iop\.org|sciencedirect\.com|arxiv\.org|hawaii\.edu|doi\.org)$/.test(url.hostname));
     } catch {
       return false;
     }

@@ -37,6 +37,7 @@ Asset paths are relative (`base: './'`), so the site works at a project address 
 - **Earth in motion:** scrub or play eight checkpoints from Pangaea to the present, switch cyclone hemisphere, follow a cold front, or watch the prevailing wind belts. Switch from the original explanatory animation to eight separately credited PALEOMAP reconstructions from Christopher Scotese (2016, v3), CC BY 4.0, resized and converted to WebP. The weather is modelled for learning, not a live forecast.
 - **Beyond the Solar System:** searchable reading pages include 25 stars, 17 galaxies, plus nebulae, exoplanets and black holes. The Stars and Galaxies sections also have illustrated tours. Some have interactive 3D destinations; the others are illustrated reading pages.
 
+- **Asteroids & Comets:** 13 reading pages, from Halley's Comet and Bennu to the three known interstellar visitors. Each keeps what was measured apart from what is inferred and what is still unknown.
 - **Solar System:** the Sun, eight planets, eight moons, five dwarf planets, the asteroid belt, the Kuiper Belt and the Oort Cloud.
 - **Deep Space:** three galaxies, a nebula, five stars, four exoplanets and a black hole. A wormhole is included as a clearly labeled thought experiment. It is left out of the tour because it is not known to exist.
 - **Ride Earth:** the camera travels with Earth around the Sun, with the Moon circling and a small map of the trip.
@@ -62,7 +63,8 @@ Single-key shortcuts work while the 3D view has focus, so they do not get in the
 
 ## Accessibility
 
-- Every destination is an ordinary button in the bottom bar or in **All places**. The floating labels are only a shortcut.
+- Every destination is an ordinary button in the bottom bar or in **All places**, which is always at the top left. The floating labels are only a shortcut.
+- In **All places**, the up and down arrows move between the search box and the results. Closing it returns focus to the button that opened it.
 - If the device asks for reduced motion, the app starts paused and moves between places without flying. **Calm motion** in the About window does the same.
 - Without WebGL 2, or if the graphics context is lost, a 2D view takes over with the same places, text, stories and navigation.
 - **Listen** reads the text aloud using only voices the browser marks as on-device. It stays hidden when there are none, and on Android, where that mark is not dependable.
@@ -83,7 +85,7 @@ Single-key shortcuts work while the 3D view has focus, so they do not get in the
 
 3D scenes and reconstructions are original drawings, not photographs. The atlas also includes specially credited NASA mission photographs and other observational images. This project is not affiliated with or endorsed by NASA.
 
-Every entry links to its NASA Science sources. The main ones are:
+Every entry links to its sources, which are mostly NASA Science pages. Comet 67P and Rosetta also link to [ESA](https://www.esa.int/Science_Exploration/Space_Science/Rosetta), and Ryugu and Hayabusa2 link to [JAXA](https://global.jaxa.jp/projects/sas/hayabusa2/). The main ones are:
 
 - [Solar System Facts](https://science.nasa.gov/solar-system/solar-system-facts/)
 - [Sun Facts](https://science.nasa.gov/sun/facts/)
@@ -113,9 +115,11 @@ Three.js is used under the MIT License.
 
 To add a place, add an entry to `src/data/solar.js` or `src/data/deep.js` and a matching body to the scene. `npm test` reports anything missing.
 
+Asteroids and comets are reading pages with no 3D body. Their text is in `src/data/small-bodies.js`, their missions in `src/data/small-body-missions.js` and their drawings in `src/art/small-body-scenes.js`. All places is styled in `src/ui/places.css`, and its list and filters come from `src/lib/place-index.js`.
+
 ## Testing
 
-`npm test` covers orbit math, catalog completeness, reading levels, routes and the privacy promises. `tests/entry-point.test.js` also starts the real page and controller with a small stand-in for the browser. It is skipped on Node versions without `registerHooks` (added in 22.15). Nothing is laid out or painted, so also check these by hand in a browser:
+`npm test` covers orbit math, catalog completeness, reading levels, routes and the privacy promises. `tests/entry-point.test.js` also starts the real page and controller with a small stand-in for the browser. It is skipped on Node versions without `registerHooks` (added in 22.15). All places layout calculations also cover 24 screen sizes. No browser painting is done in the unit suite, so check the following in a browser:
 
 1. The opening view shows Earth, and **Ride Earth** keeps moving with it. At Normal speed, Earth turns once each time the day number changes.
 2. A few places in each region, and both stories from start to finish.
@@ -123,6 +127,9 @@ To add a place, add an entry to `src/data/solar.js` or `src/data/deep.js` and a 
 4. Reduced motion turned on, and `?view=2d`.
 5. A ranking, a puzzle, the Day Lab and the Season Lab at about 320 pixels wide and on a phone held sideways.
 6. After changing `src/data/planet-metrics.js`, compare it with NASA's current fact sheet.
+
+7. All places on a phone in both orientations, with and without its keyboard.
+8. A few asteroid and comet drawings, checking the labels.
 
 ## Comparing planets fairly
 
@@ -156,15 +163,17 @@ numerical grid. These are teaching maps, not navigation products:
   served only from this site. `scripts/build-terrain.py` pins the input hashes
   and reproduces them. Projected distances and apparent relief are not to scale.
 
-Spacecraft Journeys includes Apollo 11, Voyager 2, Cassini–Huygens and New
-Horizons. It is an animated chart of sourced milestones. It is not an
+Spacecraft Journeys includes Apollo 11, Voyager 2, Cassini–Huygens, New
+Horizons, DART, Rosetta and Philae, Deep Impact, OSIRIS-REx and Hayabusa2. The
+last five also say what the mission measured and what is inferred from it. It is an animated chart of sourced milestones. It is not an
 ephemeris or live flight tracker. The player starts paused, supports scrubbing
 and step navigation, and replaces interpolated motion with fixed chapters if
 the browser requests reduced motion.
 
 ## Explorer update: find a place and look closer
 
-- Select **Atlas** (top left) for the finder, encyclopedia and scale/settings help. The finder searches names, aliases (including Messier designations), worlds and guides on-device. The phone layout puts previous/next next to zoom, with those arrows only for a selected place.
+- Select **All places**, next to **Atlas** at the top left, to open the finder below it. On narrow phones the button says **Places**, or shows only its icon. The finder has filters for asteroids, and for comets and visitors.
+- Select **Atlas** for the finder, encyclopedia and scale/settings help. The finder searches names, aliases (including Messier designations), worlds and guides on-device. The phone layout puts previous/next next to zoom, with those arrows only for a selected place.
 - Select **Moons**, **Composition**, **Points of interest**, or **Interesting facts** in an object's panel. Moon lists identify their source and scope; the atlas models only a subset in 3D. The planet interiors are explanatory models, not direct photographs. Each fact deck differentiates observed images from original illustrations.
 - **Star Types** compares spectral temperatures and evolutionary types. The illustrated Hertzsprung–Russell diagram is qualitative. Objects that have no distinct 3D scene open as encyclopedia articles, not a jump to an unrelated simulated coordinate.
 - **Dwarf Worlds** separates the five conventionally recognised dwarf planets from candidates. Sedna's scene uses a representative eccentric and strongly compressed orbit, not current coordinates or observed surface detail.

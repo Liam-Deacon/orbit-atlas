@@ -1,5 +1,7 @@
 import {el} from './dom.js';
 import {JOURNEYS,missionDate,journeyFrame,journeyPath} from '../data/journeys.js';
+import {getEntry} from '../data/catalog.js';
+import {missionFindings} from './small-bodies.js';
 
 const svgNS='http://www.w3.org/2000/svg';
 function svg(tag, attrs, text){
@@ -105,6 +107,7 @@ export function renderJourneys(parent,{id,level,open}){
       Object.entries(JOURNEYS).map(([value,item])=>button(item.name,()=>open('journeys',value),{'aria-current':value===key?'page':null}))),
     el('h4',{},mission.tagline),card,
     el('p',{class:'observe-caption'},'This animated diagram shows the order of real events, not a flight path, live position, distance or speed. Chapters take equal time in playback. Day-level dates use UTC. '+mission.transition),
+    ...missionFindings(key,{level,open,nameOf:id=>getEntry(id).name}),
     el('details',{class:'grownups'},el('summary',{},'Read the full event list'),milestone),
     el('ul',{},mission.sources.map(([label,url])=>el('li',{},el('a',{href:url,target:'_blank',rel:'noopener noreferrer'},label)))));
   paint();

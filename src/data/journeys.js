@@ -1,3 +1,4 @@
+import {SMALL_BODY_JOURNEYS} from './small-body-missions.js';
 const event=(date,stop,title,plain,science)=>({date,stop,title,plain,science});
 // The (x,y) pairs are an editorial chapter chart, not spacecraft coordinates.
 export const JOURNEYS={
@@ -54,6 +55,7 @@ export const JOURNEYS={
     ],points:[[55,194],[220,112],[402,165],[600,75]],
     sources:[['NASA · New Horizons mission chronology','https://science.nasa.gov/mission/new-horizons/'],['NASA · Arrokoth approach images and encounter time','https://science.nasa.gov/resource/new-horizons-arrokoth-2014-mu69-approach/']],
   },
+  ...SMALL_BODY_JOURNEYS,
 };
 const dateFormat=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const monthFormat=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
