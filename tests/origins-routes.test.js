@@ -44,7 +44,7 @@ test('the opening screen and the encyclopedia tabs both lead to the journey', op
   assert.match(hero, /data-encyclopedia="earth-history">Earth History</, 'the earlier shortcut is still there');
   show('planets');
   const tabs = body().querySelector('nav').children.map((node) => node.textContent);
-  assert.deepEqual(tabs, ['Planets', 'Cosmic Origins', 'Earth History', 'Stars', 'Star Types', 'Nebulae', 'Galaxies', 'Planet Systems', 'Dwarf Worlds', 'More Space', 'Science Lab', 'Terrain Maps', 'Spacecraft Journeys', 'Image Gallery']);
+  assert.deepEqual(tabs, ['Planets', 'Compare Planets', 'Planet Puzzles', 'Cosmic Origins', 'Earth History', 'Stars', 'Star Types', 'Nebulae', 'Planet Systems', 'Galaxies', 'Dwarf Worlds', 'Asteroids & Comets', 'More Space', 'Science Lab', 'Terrain Maps', 'Spacecraft Journeys', 'Image Gallery']);
   press('Cosmic Origins');
   assert.equal(page.location.hash, '#encyclopedia/origins');
   assert.equal(heading(), 'How did we get here?');

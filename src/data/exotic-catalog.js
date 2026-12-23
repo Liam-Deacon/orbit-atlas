@@ -162,7 +162,7 @@ export const systemEntries = [
     system: { span: 332, stars: [{ name: 'A', color: '#fff3c4', r: 36 }], planets: [{ name: 'b', period: 7.008, radius: 1.31, color: '#d89a6a' }, { name: 'c', period: 8.719, radius: 1.18, color: '#c98a72' }, { name: 'i', period: 14.449, radius: 1.32, color: '#ffb48a' }, { name: 'd', period: 59.737, radius: 2.88, color: '#8fb8e0' }, { name: 'e', period: 91.939, radius: 2.67, color: '#7fd0d8' }, { name: 'f', period: 124.914, radius: 2.89, color: '#a8c0ff' }, { name: 'g', period: 210.607, radius: 8.13, color: '#e0c08a' }, { name: 'h', period: 331.601, radius: 11.3, color: '#d8a878' }] },
   }),
   system({
-    id: 'kelt-9', name: 'KELT-9', aliases: ['KELT-9 b', 'HD 195689', 'ultra-hot Jupiter', 'hottest planet'], kind: 'One of the hottest planets known',
+    id: 'kelt-9', name: 'KELT-9', aliases: ['KELT-9 b', 'HD 195689', 'ultra-hot Jupiter', 'hottest known exoplanet'], kind: 'One of the hottest planets known',
     swatch: ['#ffffff', '#a9c6ff', '#ff6a3a'], themes: ['giant', 'odd-star'],
     text: 'This giant planet is hotter than many small stars. Its own star blazes blue-white.',
     wow: 'Its day side is about 4,300 °C. Iron there is a gas, not a solid.',

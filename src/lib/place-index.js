@@ -21,7 +21,7 @@ export const PLACE_FILTERS = Object.freeze([
 
 /** A finder row for an object that opens as an encyclopedia article. */
 export function articleRow(entry, category) {
-  const row = { id: entry.id, name: entry.name, kind: entry.kind ?? 'Encyclopedia topic', aliases: entry.aliases ?? [], region: entry.region ?? 'deep', category };
+  const row = { id: entry.id, name: entry.name, kind: entry.kind ?? 'Encyclopedia topic', aliases: entry.aliases ?? [], region: entry.region ?? 'deep', category, groupName: entry.groupName ?? (entry.group === 'nebula' ? 'Nebulae' : undefined) };
   // Catalog objects keep their own heading. Other articles are filed by category.
   if (entry.atlasOnly) Object.assign(row, { group: entry.group, parent: entry.parent });
   if (isSmallBody(entry)) Object.assign(row, { swatch: entry.swatch, shape: entry.shape });
