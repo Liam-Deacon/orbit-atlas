@@ -1,0 +1,67 @@
+/* Cosmic Origins, the nebula guide and the planet-system viewer. */
+.origins-when { color: #ffce84; font-weight: 650; }
+.origins-start { display: inline-flex; align-items: center; gap: .35rem; }
+#origins-title:focus { outline: none; }
+#origins-title:focus-visible { outline: 2px solid #5cc8ff; outline-offset: 4px; border-radius: 6px; }
+
+.origins-cards { list-style: none; margin: .8rem 0 1.2rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: .75rem; }
+.origins-cards > li { display: grid; min-width: 0; }
+.origins-card {
+  display: grid; align-content: start; gap: .3rem; min-width: 0; padding: 0 0 .75rem; overflow: hidden; text-align: left; font: inherit; line-height: 1.35;
+  color: #f0f5ff; background: #0b1325; border: 1px solid #37537499; border-radius: 1rem; cursor: pointer;
+  content-visibility: auto; contain-intrinsic-size: auto 13rem;
+}
+.origins-card__art svg { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; }
+/* Labels would be too small to read on a card, and the card already has a title. */
+.origins-card__art :is(text, rect[rx="20"]) { display: none; }
+.origins-card > :is(strong, .origins-card__note) { padding: 0 .8rem; overflow-wrap: anywhere; }
+.origins-card__note { color: #afbedb; font-size: .84rem; }
+.origins-card:focus-visible, .origins-ruler__row:focus-visible { outline: 3px solid #5cc8ff; outline-offset: 2px; }
+@media (hover: hover) { .origins-card:hover, .origins-ruler__row:hover { background: #17305099; } }
+
+.origins-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: .8rem 0; }
+.origins-compare > section { padding: .2rem 1rem .8rem; border: 1px solid #527bb06b; border-radius: 12px; background: #15304b66; }
+.origins-notes { display: grid; gap: .6rem; margin: 0; }
+.origins-notes dt { font-weight: 700; }
+.origins-notes dd { margin: .15rem 0 0; line-height: 1.55; }
+.origins-sources { overflow-wrap: anywhere; }
+.origins-steps { justify-content: space-between; }
+
+.origins-ruler { margin: 1.2rem 0; }
+.origins-ruler__rows { display: grid; gap: 2px; }
+.origins-ruler__row {
+  display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); align-items: center; gap: .3rem .8rem; min-height: 44px; padding: .3rem .5rem;
+  font: inherit; text-align: left; color: #d5e0f6; background: none; border: 1px solid transparent; border-radius: 10px; cursor: pointer;
+}
+.origins-ruler__row[aria-current] { color: #fff; border-color: #68dfff; background: #204667; }
+.origins-ruler__name { font-size: .92rem; line-height: 1.25; }
+.origins-ruler__track { position: relative; display: block; height: 14px; border-radius: 7px; background: #78a5f01f; }
+.origins-ruler__track em { position: absolute; inset: 0; font-size: .78rem; line-height: 14px; color: #afbedb; padding-left: .4rem; }
+.origins-ruler__bar { position: absolute; top: 0; bottom: 0; left: min(calc(var(--from) * 100%), calc(100% - 7px)); width: max(7px, calc((var(--to) - var(--from)) * 100%)); border-radius: 7px; background: #ffb648; }
+.origins-ruler__bar--start { background: linear-gradient(90deg, #ffb64833, #ffb648 min(40%, 60px)); }
+.origins-ruler__bar--end { background: linear-gradient(270deg, #ffb64833, #ffb648 min(40%, 60px)); }
+.origins-ruler__bar--both { background: linear-gradient(90deg, #ffb64833, #ffb648 40%, #ffb648 60%, #ffb64833); }
+.origins-ruler__axis { position: relative; height: 1.6rem; margin: .15rem .5rem 0 16.3rem; font-size: .76rem; color: #afbedb; }
+.origins-ruler__axis span { position: absolute; left: calc(var(--at) * 100%); transform: translateX(-50%); white-space: nowrap; }
+.origins-ruler__axis span:first-child { transform: none; }
+.origins-ruler__axis span:last-child { transform: translateX(-100%); }
+
+.origins-stage svg { display: block; width: 100%; height: auto; border-radius: .7rem; }
+.origins-slider, .origins-transport { display: flex; align-items: center; gap: .7rem; }
+.origins-slider input, .origins-transport input { flex: 1; min-width: 0; min-height: 44px; }
+.atlas-library .origins-slider input, .atlas-library .origins-transport input { padding: 0; background: none; accent-color: #ffb648; }
+.origins-play { flex-shrink: 0; min-width: 6.6rem; }
+[data-calm="true"] .origins-play { display: none; }
+.origins-sizes { margin: .6rem 0 1rem; }
+.origins-sizes figcaption { margin-top: .4rem; }
+
+@media (max-width: 620px) {
+  .origins-compare { grid-template-columns: 1fr; }
+  .origins-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .origins-card { font-size: .92rem; }
+  .origins-card > :is(strong, .origins-card__note) { padding: 0 .6rem; }
+  .origins-ruler__row { grid-template-columns: minmax(0, 1fr); padding: .35rem .4rem .5rem; }
+  .origins-ruler__axis { margin: .15rem .4rem 0; }
+  .atlas-library .origins-steps .button { flex: 1 1 0; min-width: 0; white-space: normal; font-size: .88rem; line-height: 1.2; }
+}
+@media (max-width: 340px) { .origins-cards { grid-template-columns: 1fr; } }

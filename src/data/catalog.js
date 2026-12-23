@@ -6,6 +6,7 @@ import { observatoryEntries } from './observatory.js';
 import { EVIDENCE, STORIES, getStory } from './stories.js';
 import { clamp } from '../lib/orbits.js';
 import { explorerEntries } from './explorer-catalog.js';
+import { exoticEntries } from './exotic-catalog.js';
 import { objectScience } from './science-reading.js';
 import { smallBodyEntries } from './small-bodies.js';
 
@@ -16,7 +17,7 @@ const deepTour = deepEntries.flatMap((entry) => {
   return [entry];
 });
 
-export const CATALOG = [...solarEntries, ...deepTour, ...explorerEntries, ...smallBodyEntries];
+export const CATALOG = [...solarEntries, ...deepTour, ...explorerEntries, ...smallBodyEntries, ...exoticEntries];
 const byId = new Map(CATALOG.map((entry) => [entry.id, entry]));
 
 export const REGIONS = Object.freeze({
@@ -52,7 +53,7 @@ export const GROUPS = Object.freeze({
   ],
   deep: [
     ['galaxy', 'Galaxies'],
-    ['nebula', 'Star nursery'],
+    ['nebula', 'Nebulae'],
     ['star', 'Stars'],
     ['exoplanet', 'Planets around other stars'],
     ['blackhole', 'Black hole'],

@@ -33,12 +33,16 @@ import { SMALL_BODY_SETS, isSmallBody } from '../data/small-bodies.js';
 import { JOURNEYS } from '../data/journeys.js';
 import { articleRow, journeyRows } from '../lib/place-index.js';
 import { smallBodiesIntro, smallBodyNotes } from './small-bodies.js';
+import { ORIGINS_SEARCH } from '../data/origins.js';
+import { EXOTIC_NEBULA_SCENES } from '../art/origins-scenes.js';
+import { chapterButton, renderNebulae, renderOrigins, renderSystems, systemExhibit } from './origins.js';
+import './origins.css';
 import { el } from './dom.js';
 
-const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES);
+const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES, EXOTIC_NEBULA_SCENES);
 const appendContent = (parent, ...items) => parent.append(...items.filter(Boolean));
 const links = (urls) => el('ul', {}, urls.map(({title,url}) => el('li', {}, el('a', {href:url,target:'_blank',rel:'noopener noreferrer'}, title))));
-const tabs = [['planets','Planets'],['compare','Compare Planets'],['puzzles','Planet Puzzles'],['earth-history','Earth History'],['stars','Stars'],['star-types','Star Types'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['small-bodies','Asteroids & Comets'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
+const tabs = [['planets','Planets'],['compare','Compare Planets'],['puzzles','Planet Puzzles'],['origins','Cosmic Origins'],['earth-history','Earth History'],['stars','Stars'],['star-types','Star Types'],['nebulae','Nebulae'],['systems','Planet Systems'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['small-bodies','Asteroids & Comets'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
 const articles = Object.fromEntries(CATALOG.map(e=>[e.id,e]));
 for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',NEBULAE],['blackhole',BLACK_HOLES],['idea',IDEAS]]) {
   for (const extra of collection) {
@@ -46,7 +50,7 @@ for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',
     articles[extra.id] = {...entry, ...extra, group, artOnly: !entry, introHistory: entry?.history};
   }
 }
-export const categoryFor = e => ({star:'stars',nebula:'stars',galaxy:'galaxies',planet:'planets',dwarf:'dwarf-worlds',candidate:'dwarf-worlds',asteroid:'small-bodies',comet:'small-bodies',interstellar:'small-bodies'})[e.group] ?? 'more';
+export const categoryFor = e => e.section ?? ({star:'stars',nebula:'stars',galaxy:'galaxies',planet:'planets',dwarf:'dwarf-worlds',candidate:'dwarf-worlds',asteroid:'small-bodies',comet:'small-bodies',interstellar:'small-bodies'})[e.group] ?? 'more';
 const value = (number) => number.toLocaleString('en-GB',{maximumSignificantDigits:5});
 
 function sceneFigure(table,id,description, caption=description) {
@@ -125,6 +129,9 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     }
     if(category==='images'){renderImages(content,id);return;}
     if(category==='star-types'){renderStarTypes(content,id);return;}
+    if(category==='origins'){renderOrigins(content,{id,level:getLevel(),open});return;}
+    const guide={nebulae:renderNebulae,systems:renderSystems}[category];
+    if(guide&&!articles[id]){guide(content,{level:getLevel(),open,find:key=>articles[key]});return;}
     const tour=SKY_TOURS[category];
     if(tour&&tour.pages.some(([key])=>key===id)){renderSkyTour(content,category,tour,id);return;}
     if(id && articles[id]){renderArticle(content,articles[id],category);return;}
@@ -299,6 +306,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     const lab={moon:'moon-formation',earth:'planet-interiors',jupiter:'planet-interiors',saturn:'planet-interiors',sun:'stellar-physics'}[e.id]
       || ({star:'stellar-physics',galaxy:'galaxy-redshift',exoplanet:'exoplanet-evidence'})[e.group];
     if(lab)parent.append(button(e.id==='moon'?'Compare Moon formation theories':'Open the Science Lab',()=>open('science',lab)));
+    appendContent(parent,chapterButton(e.id,open),e.system&&systemExhibit(e));
     if(e.image)parent.append(explorerFigure(e));
     const photo=missionFigure(({ 'carina-nebula':'cosmic-cliffs', moon:'lunar-far-side' })[e.id]??e.id);
     if(photo) parent.append(photo);
@@ -320,6 +328,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
   const searchExtras=[
     ...Object.values(articles).filter(e=>e.artOnly||e.atlasOnly).map(e=>articleRow(e,categoryFor(e))),
     ...journeyRows(JOURNEYS),
+    ...ORIGINS_SEARCH,
     ...starTypes.map(e=>({id:e.id,name:e.name,kind:'Star types guide',aliases:e.aliases??[],region:'learn',category:'star-types'})),
     {id:'',name:'Types of stars',kind:'Star types guide',aliases:['stellar classification','star types','spectral classes'],region:'learn',category:'star-types'},
     ...COMPARE_SEARCH,

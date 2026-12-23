@@ -33,6 +33,8 @@ Asset paths are relative (`base: './'`), so the site works at a project address 
 - **Image Gallery:** all locally served mission images remain accessible, with credits. The new lunar photographs and mosaic are separated from model schematics, and encyclopedia articles keep their explanatory diagrams alongside any mission photo.
 
 - **Orbit Encyclopedia:** use the heading button or open Earth History, Stars and Galaxies from the home screen. Eight planet profiles include 36 illustrated eras, interiors, space missions and clues about how we know.
+- **Cosmic Origins:** ten ordered chapters from the hot early universe to Earth and the Moon, opened from the home screen or the encyclopedia. Each keeps what is measured apart from what a model infers. Two time rulers show the chapters to scale or in powers of ten, and a small lab stretches space from any home galaxy.
+- **Nebulae and Planet Systems:** ten nebulae sorted by type, and ten unusual systems with a scrubbable orbit diagram. Where widths are measured, the planets line up beside Earth at one scale.
 - **Earth History:** 14 illustrated chapters and 17 scenes from a young molten planet to today. Each shows the landscape, explains what changed and distinguishes ancient-life reconstructions from photographs.
 - **Earth in motion:** scrub or play eight checkpoints from Pangaea to the present, switch cyclone hemisphere, follow a cold front, or watch the prevailing wind belts. Switch from the original explanatory animation to eight separately credited PALEOMAP reconstructions from Christopher Scotese (2016, v3), CC BY 4.0, resized and converted to WebP. The weather is modelled for learning, not a live forecast.
 - **Beyond the Solar System:** searchable reading pages include 25 stars, 17 galaxies, plus nebulae, exoplanets and black holes. The Stars and Galaxies sections also have illustrated tours. Some have interactive 3D destinations; the others are illustrated reading pages.
@@ -77,6 +79,8 @@ Single-key shortcuts work while the 3D view has focus, so they do not get in the
 - **One clock, several speeds.** Every orbit, moon and planet spin uses a representative real period on the same clock. Ride Earth and the Solar System view run it faster than close-ups and Deep Space do, and the speed button always shows the current rate. A globe spinning too fast to follow is drawn as a motion blur, so it never appears to turn at the wrong speed. The Sun and Moon stories and the galaxies do not use this clock.
 - **No transits.** Worlds are drawn so large that every pass of Venus or Mercury would look like an eclipse lasting weeks. Seen from another world, a planet fades into the Sun's glare before the two discs touch. Real transits are rare and last hours; none are predicted here.
 - **Exoplanet surfaces are imagined.** Nobody has seen them.
+- **Cosmic Origins is drawn, not simulated.** Its pictures are schematics. Inflation has no bar on either ruler because its date depends on the model, and soft bar ends mark uncertain dates. It makes no claim about a time before the Big Bang.
+- **Planet-system diagrams mix real and invented parts.** The order of the planets and the lengths of their years are measured. Spacing, dot sizes, colours and starting points are not. A width nobody has measured is left out, not guessed.
 - **The black hole is a drawing.** It does not calculate how light bends.
 - **Earth's map is a hand-simplified outline**, so small islands and exact coastlines are missing.
 - Facts such as moon counts change as new discoveries are confirmed.
@@ -106,6 +110,9 @@ Three.js is used under the MIT License.
 | `src/data/planet-metrics.js`, `src/data/planet-puzzles.js` | Planet numbers and questions, each with its sources |
 | `src/art/planet-puzzles.js` | Original puzzle and lab drawings |
 | `src/ui/planet-compare.js` | Rankings, puzzles, labs and the tiles that lead to them |
+| `src/lib/cosmos.js` | Pure math for the time rulers, stretching space and planet systems |
+| `src/data/origins.js`, `src/data/exotic-catalog.js` | Text, dates and sources for Cosmic Origins, the newer nebulae and the planet systems |
+| `src/art/origins-scenes.js`, `src/ui/origins.js` | Their drawings and pages |
 | `src/scene/engine.js` | Renderer, camera flights and the single animation loop |
 | `src/scene/surfaces.js` | Planet surfaces, painted once on the GPU |
 | `src/scene/*-stage*.js` | The solar system, deep space and story scenes |
@@ -139,6 +146,9 @@ Asteroids and comets are reading pages with no 3D body. Their text is in `src/da
 - Rank 1 is always the largest value, equal printed values share a rank, and a minus sign on a spin means direction.
 - Medians and ranges describe our eight planets only. They do not show what is normal around other stars.
 - The tests check the numbers against each other with physics, such as Kepler's law and gravity from mass and width.
+9. **Cosmic Origins** from first chapter to last on a phone-sized window, both rulers, and one planet system playing.
+
+`tests/origins-routes.test.js` runs the real encyclopedia against a small stand-in for a web page. It checks routes and clicks, not appearance, and is skipped on Node versions without `module.registerHooks`.
 
 ## Science reading, terrain and mission journeys
 
