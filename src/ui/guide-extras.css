@@ -1,0 +1,60 @@
+/* The guide's web search and reading voice. Everything is scoped to its own block. */
+
+.guide-research, .guide-voice {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: #111e34;
+}
+.guide-research > *, .guide-voice > * { min-width: 0; }
+.guide-research h3 { font-size: 1.1rem; }
+
+.guide-research__form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; }
+.guide-research__form label { flex: 1 1 12rem; display: grid; gap: 0.3rem; min-width: 0; color: #c9d9ee; font-size: 0.9rem; }
+.guide-research__form input, .guide-voice select {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #5b7299;
+  border-radius: 0.6rem;
+  color: var(--text);
+  background: #1d304b;
+  font-size: 1rem;
+}
+.guide-research__privacy, .guide-research__credit, .guide-voice__notice { color: var(--muted); font-size: 0.88rem; }
+.guide-research__status:empty, .guide-voice__status:empty { display: none; }
+
+.guide-research__check, .guide-voice__check { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; }
+.guide-research__check input, .guide-voice__check input { width: 22px; height: 22px; flex: none; accent-color: var(--amber); }
+
+.guide-research__results, .guide-research__cards { display: grid; gap: 0.75rem; }
+.guide-research__card {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid #374964;
+  border-radius: 0.7rem;
+  background: #0c1729;
+  overflow-wrap: anywhere;
+}
+.guide-research__card h4 { font-size: 1rem; }
+.guide-research__card blockquote { margin: 0; }
+.guide-research__label { color: #ffc77b; font-size: 0.8rem; font-weight: 700; }
+.guide-research__card[data-tier="agency"] .guide-research__label { color: #9fdbff; }
+.guide-research__caution { color: #d5dff0; font-size: 0.88rem; }
+.guide-research__links a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.guide-voice legend { padding: 0 0.4rem; font-weight: 700; }
+.guide-voice__settings { display: grid; gap: 0.6rem; }
+.guide-voice__row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; min-height: 44px; }
+.guide-voice__row select { grid-column: 2 / -1; }
+.guide-voice__row input { width: 100%; min-height: 44px; accent-color: var(--amber); }
+.guide-voice__row output { min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; }
+.guide-voice__icon { display: inline-flex; }
+.guide-voice__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
