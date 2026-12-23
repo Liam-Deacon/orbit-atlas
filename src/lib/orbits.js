@@ -8,10 +8,13 @@ export const RAD = Math.PI / 180;
 export const EARTH_YEAR_DAYS = 365.256;
 export const MOON_MONTH_DAYS = 27.3217;
 
+// Every orbit and spin runs on one clock, so only the pace of the clock changes.
+// A close-up runs slower than a journey: globes turn in hours, trips take months.
 export const SPEEDS = Object.freeze([
-  Object.freeze({ id: 'slow', label: 'Slow', daysPerSecond: 0.5 }),
-  Object.freeze({ id: 'normal', label: 'Normal', daysPerSecond: 2 }),
-  Object.freeze({ id: 'fast', label: 'Fast', daysPerSecond: 10 }),
+  Object.freeze({ id: 'slow', label: 'Slow', daysPerSecond: 1 / 12, closeUp: 1 / 24 }),
+  Object.freeze({ id: 'normal', label: 'Normal', daysPerSecond: 0.5, closeUp: 1 / 12 }),
+  Object.freeze({ id: 'fast', label: 'Fast', daysPerSecond: 2, closeUp: 0.25 }),
+  Object.freeze({ id: 'faster', label: 'Faster', daysPerSecond: 10, closeUp: 1 }),
 ]);
 
 export function clamp(value, min, max) {
@@ -43,11 +46,47 @@ export function solveKepler(meanAnomaly, eccentricity, tolerance = 1e-10) {
   return E;
 }
 
-/** Orbital period used on screen. Fast moons are stretched so they can be watched. */
-export function displayPeriod(orbit) {
-  const period = orbit.period * (orbit.periodScale ?? 1);
+/** Orbital period used on screen. It is always the real one. */
+export function displayPeriod({ period }) {
   if (!Number.isFinite(period) || period <= 0) throw new RangeError('orbital period must be positive and finite');
   return period;
+}
+
+/**
+ * How far a world has turned about its own tilted axis, in radians.
+ * `spin` is the sidereal period in days. A negative one turns clockwise about that
+ * axis. A tilt past 90° already points the axis down, so its spin stays positive.
+ */
+export function spinAngle({ spin }, days) {
+  if (!Number.isFinite(spin) || spin === 0) throw new RangeError('spin must be finite and not zero');
+  return fraction(days / spin) * TAU;
+}
+
+/**
+ * Share of a turn to blur across for a globe making this many turns a second.
+ * It is crisp while a turn can be followed, and even bands by three turns a second.
+ * Past that a screen would flicker, or seem to turn the globe at the wrong speed.
+ */
+export function turnBlur(turnsPerSecond) {
+  return clamp((Math.abs(turnsPerSecond) - 0.75) / 2.25, 0, 1);
+}
+
+/**
+ * How solidly to draw a world passing between the camera and the Sun, from 0 to 1.
+ * Worlds are drawn far too large, so an ordinary near miss would look like an
+ * eclipse lasting weeks. It is lost in the glare before the two discs can touch.
+ * Radii are in scene units and the Sun is at the origin.
+ */
+export function glareFade(camera, body, bodyRadius, sunRadius) {
+  const x = body.x - camera.x;
+  const y = body.y - camera.y;
+  const z = body.z - camera.z;
+  const near = Math.hypot(x, y, z);
+  const far = Math.hypot(camera.x, camera.y, camera.z);
+  if (near >= far || near <= bodyRadius || far <= sunRadius) return 1;
+  const cos = -(x * camera.x + y * camera.y + z * camera.z) / (near * far);
+  const touching = Math.asin(bodyRadius / near) + Math.asin(sunRadius / far);
+  return clamp((Math.acos(clamp(cos, -1, 1)) / touching - 1) / 0.35, 0, 1);
 }
 
 /** Share of the current lap that is complete, in [0, 1). */
@@ -57,7 +96,7 @@ export function lapProgress(orbit, days) {
 
 /**
  * Position on a two-body Kepler ellipse, relative to the body being orbited.
- * orbit: { a, period, e?, phase? (turns), inclination?, node?, peri? (degrees), periodScale? }
+ * orbit: { a, period, e?, phase? (turns), inclination?, node?, peri? (degrees) }
  */
 export function orbitPosition(orbit, days, out = { x: 0, y: 0, z: 0 }) {
   const e = orbit.e ?? 0;
@@ -123,12 +162,12 @@ export function viewOffset(position, light, azimuthDeg, elevationDeg, distance) 
 }
 
 /** Numbers shown on the Ride Earth display. */
-export function rideStats(days, boardedAtDays = 0, phase = 0) {
-  const year = fraction(days / EARTH_YEAR_DAYS + phase);
+export function rideStats(days, boardedAtDays = 0) {
   const travelled = Math.max(0, days - boardedAtDays);
+  const intoLap = travelled % EARTH_YEAR_DAYS;
   return {
-    yearProgress: year,
-    dayOfYear: Math.min(365, Math.floor(year * 365) + 1),
+    yearProgress: intoLap / EARTH_YEAR_DAYS,
+    dayOfYear: Math.min(365, Math.floor(intoLap) + 1),
     daysTravelled: Math.floor(travelled),
     moonLaps: Math.floor(travelled / MOON_MONTH_DAYS),
     earthLaps: Math.floor(travelled / EARTH_YEAR_DAYS),
@@ -136,6 +175,6 @@ export function rideStats(days, boardedAtDays = 0, phase = 0) {
 }
 
 export function describeSpeed(daysPerSecond) {
-  if (daysPerSecond < 1) return `1 second = ${Math.round(daysPerSecond * 24)} hours`;
-  return `1 second = ${daysPerSecond} ${daysPerSecond === 1 ? 'day' : 'days'}`;
+  const [count, unit] = daysPerSecond < 1 ? [Math.round(daysPerSecond * 24), 'hour'] : [daysPerSecond, 'day'];
+  return `1 second = ${count} ${unit}${count === 1 ? '' : 's'}`;
 }

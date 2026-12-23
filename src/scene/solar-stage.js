@@ -1,9 +1,10 @@
 // The solar system: Sun, planets, moons, dwarf planets, belts and Oort Cloud.
 // Motion is simple Kepler ellipses from a fixed, invented start. Not an ephemeris.
+// Orbits and spins all use real periods on the same clock.
 
 import * as THREE from 'three';
 import { REGIONS_3D, SOLAR_BODIES, SUN } from '../data/bodies.js';
-import { TAU, orbitPosition } from '../lib/orbits.js';
+import { TAU, glareFade, orbitPosition, spinAngle } from '../lib/orbits.js';
 import { createOrbitPath, createPlanet, createPoints, createRandom, createStar, faceToward } from './factory.js';
 
 const PATH_COLORS = {
@@ -27,7 +28,9 @@ export function createSolarStage(ctx) {
 
   for (const spec of SOLAR_BODIES) {
     const parent = spec.parent ? bodies.get(spec.parent) : null;
-    const planet = createPlanet(ctx, spec, light, spec.id === 'earth' ? 9 : spec.id === 'moon' ? 8 : parent || spec.minor ? 1 : 4);
+    // A locked moon turns about the axis of its orbit, so one face stays inward all the way round.
+    const look = spec.locked ? { ...spec, tilt: spec.inclination } : spec;
+    const planet = createPlanet(ctx, look, light, spec.id === 'earth' ? 9 : spec.id === 'moon' ? 8 : parent || spec.minor ? 1 : 4);
     group.add(planet.anchor);
     const family = Boolean(parent);
     const path = createOrbitPath(spec, {
@@ -69,8 +72,23 @@ export function createSolarStage(ctx) {
 
   const overview = { id: null, position: origin, radius: SUN.radius, focusDistance: 165, azimuth: -68, elevation: 33 };
 
-  function update({ days, time, focusId, cameraDistance }) {
+  /**
+   * Near a world, the scene reads as that world's sky. Planets that pass in front of
+   * the Sun there fade into its glare. From farther out it is a model, so they stay.
+   */
+  function glareFor(body, camera, home) {
+    if (!home?.light || body === home) return 1;
+    const away = camera.position.distanceTo(home.position) / home.position.length();
+    const outside = THREE.MathUtils.smoothstep(away, 1.3, 1.8);
+    return Math.max(outside, glareFade(camera.position, body.position, body.radius, SUN.radius));
+  }
+
+  /** `rate` is days per second on screen, or 0 while paused. */
+  function update({ days, time, focusId, cameraDistance, camera, rate = 0 }) {
+    const visiting = bodies.get(focusId);
+    const home = visiting?.frame ?? visiting;
     sun.update(time);
+    sun.mesh.rotation.y = spinAngle(SUN, days);
     for (const item of moving) {
       const { spec, planet, path, parent, body } = item;
       orbitPosition(spec, days, item.local);
@@ -78,17 +96,24 @@ export function createSolarStage(ctx) {
       if (parent) {
         planet.anchor.position.add(parent.position);
         path.object.position.copy(parent.position);
-        const focus = bodies.get(focusId);
-        const near = focusId === spec.parent || focusId === spec.id || (focus?.parent && focus.parent === spec.parent);
+        const near = focusId === spec.parent || focusId === spec.id || (visiting?.parent && visiting.parent === spec.parent);
         path.object.visible = Boolean(near) && (spec.id !== 'moon' || moonShown);
       }
-      if (spec.locked) faceToward(planet.mesh, item.local);
-      else planet.mesh.rotation.y = TAU * (days / spec.spin);
+      if (spec.locked) faceToward(planet, item.local, rate / spec.period);
+      else planet.turn(spinAngle(spec, days), rate / spec.spin);
       path.update(days);
+      // Moons come after their planet, and fade with it.
+      const solid = parent ? parent.solid : camera ? glareFor(body, camera, home) : 1;
+      body.solid = solid;
+      planet.fade(solid);
+      // Only inner planets get lost in the glare. Others were just between us and the view.
+      const lost = solid < 0.5;
+      body.inGlare = lost && !parent && body.position.length() < home.position.length();
+      body.hidden = lost && !body.inGlare;
       if (spec.id === 'earth') planet.material.uniforms.skyShift.value = -(days / 420) % 1;
       if (spec.id === 'moon') {
-        planet.anchor.visible = moonShown;
-        body.hidden = !moonShown;
+        planet.anchor.visible &&= moonShown;
+        body.hidden ||= !moonShown;
       }
     }
     belt.rotation.y = TAU * (days / 1700);

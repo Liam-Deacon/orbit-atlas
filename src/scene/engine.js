@@ -15,7 +15,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const BUILDERS = { solar: createSolarStage, deep: createDeepStage, sunStory: createSunStory, moonStory: createMoonStory };
 
 // Shots framed relative to the Sun, so the light always falls the same way.
-const SHOTS = {
+export const SHOTS = {
   hero: {
     wide: { azimuth: 115, elevation: 13, distance: 13, shift: -0.11 },
     tall: { azimuth: 100, elevation: 17, distance: 16, shift: 0 },
@@ -265,6 +265,7 @@ export class SpaceEngine {
       camera: this.camera,
       cameraDistance: this.camera.position.length(),
       focusId: this.focus?.id ?? null,
+      rate: this.paused ? 0 : this.speed,
     });
   }
 

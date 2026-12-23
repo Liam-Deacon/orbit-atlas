@@ -6,8 +6,6 @@ import { TAU, orbitPosition } from '../lib/orbits.js';
 import { createGlow, createOrbitPath, createPlanet, createPoints, createRandom, createStar, faceToward } from './factory.js';
 import { accretionMaterial, haloMaterial, portalMaterial } from './materials.js';
 
-const SLOW = 8; // Close-in planets race around, so the display slows them down.
-
 export function createDeepStage(ctx) {
   const group = new THREE.Group();
   const bodies = new Map();
@@ -109,34 +107,34 @@ export function createDeepStage(ctx) {
     const update = ({ days }) => {
       orbitPosition(orbit, days, local);
       planet.anchor.position.copy(host.anchor.position).add(local);
-      faceToward(planet.mesh, local);
+      faceToward(planet, local);
       path.update(days);
     };
     update({ days: 0 });
     updates.push(update);
     if (listed) add(id, planet.anchor.position, look.radius, look.radius * 5.2, { light: host.anchor.position, azimuth: 96, elevation: 11 });
   };
-  exoplanet('proxima-b', proxima, { a: 10, period: 11.19, periodScale: SLOW, phase: 0.05 }, {
+  exoplanet('proxima-b', proxima, { a: 10, period: 11.19, phase: 0.05 }, {
     radius: 1.15, bump: 0.05,
     surface: { kind: 'exo', colors: ['#4a2a30', '#b8694a', '#5e6f86'], params: [0.05, -0.15, 0.55, 0], seed: 22 },
     atmosphere: { color: '#ff9a78', size: 1.12, strength: 0.5 },
   });
   const sisters = [['b', 3.6, 1.51, 0.42], ['c', 4.8, 2.42, 0.4], ['d', 6.1, 4.05, 0.32], ['f', 10, 9.21, 0.44], ['g', 12, 12.35, 0.47], ['h', 14.2, 18.77, 0.3]];
-  sisters.forEach(([id, a, period, radius], i) => exoplanet(id, trappist, { a, period, periodScale: SLOW, phase: (i * 0.29) % 1 }, {
+  sisters.forEach(([id, a, period, radius], i) => exoplanet(id, trappist, { a, period, phase: (i * 0.29) % 1 }, {
     radius,
     surface: { kind: 'rock', size: 512, colors: ['#5c4a45', '#a08474', '#c9b5a4'], params: [2, 6, 0.7, 0.1], seed: 40 },
   }, false));
-  exoplanet('trappist-1e', trappist, { a: 7.8, period: 6.1, periodScale: SLOW, phase: 0.12 }, {
+  exoplanet('trappist-1e', trappist, { a: 7.8, period: 6.1, phase: 0.12 }, {
     radius: 0.85, bump: 0.04,
     surface: { kind: 'exo', colors: ['#1f6d92', '#6f8a63', '#dcecf4'], params: [-0.05, 0.05, 0.75, 0], seed: 26 },
     atmosphere: { color: '#8fd6ff', size: 1.14, strength: 0.7 },
   });
-  exoplanet('wasp-96b', wasp, { a: 14, period: 3.43, periodScale: SLOW, phase: 0.4 }, {
+  exoplanet('wasp-96b', wasp, { a: 14, period: 3.43, phase: 0.4 }, {
     radius: 2.5,
     surface: { kind: 'gas', colors: ['#b7b1ea', '#6d68b4', '#f1eeff', '#4d4a82'], params: [0.6, 0.6, 0, 0.7], seed: 28 },
     atmosphere: { color: '#b7b4ff', size: 1.1, strength: 0.8 },
   });
-  exoplanet('51-pegasi-b', pegasi, { a: 14, period: 4.23, periodScale: SLOW, phase: 0.62 }, {
+  exoplanet('51-pegasi-b', pegasi, { a: 14, period: 4.23, phase: 0.62 }, {
     radius: 2.4,
     surface: { kind: 'gas', colors: ['#e9a765', '#8f3f1f', '#ffd9a0', '#5c2a18'], params: [0.9, 1.2, 0, 0.85], seed: 33 },
     atmosphere: { color: '#ff9d5c', size: 1.1, strength: 0.8 },

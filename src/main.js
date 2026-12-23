@@ -5,7 +5,7 @@ import {
 } from './data/catalog.js';
 import { EVIDENCE, STORIES, getStory } from './data/stories.js';
 import { getBody } from './data/bodies.js';
-import { SPEEDS, TAU, describeSpeed, fraction, lapProgress, rideStats, EARTH_YEAR_DAYS } from './lib/orbits.js';
+import { SPEEDS, TAU, describeSpeed, lapProgress, rideStats, turnBlur } from './lib/orbits.js';
 import { $, el, icon, orb } from './ui/dom.js';
 import { createNarrator } from './ui/speech.js';
 import { FlatView } from './ui/flat-view.js';
@@ -100,6 +100,7 @@ function applyRoute(route) {
   } else if (!state.moon) {
     setMoon(true);
   }
+  view?.setSpeed(pace());
 }
 
 // ---- Settings ------------------------------------------------------------------
@@ -123,11 +124,17 @@ function setCalm(calm) {
   setPaused(calm);
 }
 
+/** Days per second for this view. Close-ups and deep space use the gentler steps. */
+function pace() {
+  const journey = state.route.mode === 'ride' || (state.route.mode === 'overview' && state.region === 'solar');
+  return SPEEDS[state.speed][journey ? 'daysPerSecond' : 'closeUp'];
+}
+
 function cycleSpeed() {
   state.speed = (state.speed + 1) % SPEEDS.length;
-  view?.setSpeed(SPEEDS[state.speed].daysPerSecond);
+  view?.setSpeed(pace());
   renderTime();
-  ui.live.textContent = `${SPEEDS[state.speed].label}. ${describeSpeed(SPEEDS[state.speed].daysPerSecond)}`;
+  ui.live.textContent = `${SPEEDS[state.speed].label}. ${describeSpeed(pace())}`;
 }
 
 // ---- Rendering -------------------------------------------------------------------
@@ -150,12 +157,12 @@ function render() {
 }
 
 function renderTime() {
-  const speed = SPEEDS[state.speed];
+  const { label } = SPEEDS[state.speed];
   ui.pause.replaceChildren(icon(state.paused ? 'play' : 'pause'));
   ui.pause.setAttribute('aria-label', state.paused ? 'Play' : 'Pause');
   ui.pause.classList.toggle('is-paused', state.paused);
-  ui.speed.replaceChildren(el('b', {}, speed.label), el('small', {}, describeSpeed(speed.daysPerSecond)));
-  ui.speed.setAttribute('aria-label', `Speed: ${speed.label}. ${describeSpeed(speed.daysPerSecond)}. Press to change.`);
+  ui.speed.replaceChildren(el('b', {}, label), el('small', {}, describeSpeed(pace())));
+  ui.speed.setAttribute('aria-label', `Speed: ${label}. ${describeSpeed(pace())}. Press to change.`);
   updateRide(true);
 }
 
@@ -370,18 +377,18 @@ function updateRide(force = false) {
   if (!force && now - lastHud < 60) return;
   lastHud = now;
   const stats = rideStats(state.days, state.boarded);
-  const lap = fraction((state.days - state.boarded) / EARTH_YEAR_DAYS);
   const angle = lapProgress(getBody('earth'), state.days) * TAU;
   const moonAngle = lapProgress(getBody('moon'), state.days) * TAU;
-  rideParts.arc.setAttribute('stroke-dasharray', `${lap.toFixed(4)} 1`);
+  rideParts.arc.setAttribute('stroke-dasharray', `${stats.yearProgress.toFixed(4)} 1`);
   rideParts.earth.setAttribute('transform', `translate(${(Math.cos(angle) * 34).toFixed(2)} ${(-Math.sin(angle) * 34).toFixed(2)})`);
   rideParts.moon.setAttribute('cx', (Math.cos(moonAngle) * 10.5).toFixed(2));
   rideParts.moon.setAttribute('cy', (-Math.sin(moonAngle) * 10.5).toFixed(2));
   rideParts.moon.style.display = state.moon ? '' : 'none';
   rideParts.moonPath.style.display = state.moon ? '' : 'none';
-  setText(rideParts.day, `Day ${Math.min(365, Math.floor(lap * EARTH_YEAR_DAYS) + 1)} of 365`);
+  setText(rideParts.day, `Day ${stats.dayOfYear} of 365`);
   const trips = `${stats.moonLaps} Moon ${stats.moonLaps === 1 ? 'lap' : 'laps'}`;
-  setText(rideParts.detail, state.paused ? 'Paused. Press play to move.' : `Going around the Sun. ${trips} so far.`);
+  const blurred = turnBlur(pace() / getBody('earth').spin) > 0;
+  setText(rideParts.detail, state.paused ? 'Paused. Press play to move.' : `${blurred ? 'Days pass in a blur.' : 'Earth turns once a day.'} ${trips} so far.`);
   setText(rideParts.moonButton, state.moon ? 'Hide Moon' : 'Show Moon');
 }
 
@@ -422,7 +429,8 @@ function openAbout() {
       el('ul', {},
         el('li', {}, 'Sizes and distances are squeezed so everything fits. Nothing is to scale.'),
         el('li', {}, 'Planets start from a made-up lineup. This is not where they are today.'),
-        el('li', {}, 'Trips around the Sun use real periods. Close-in moons, planets of other stars and all spinning are slowed down to be easier to watch.'),
+        el('li', {}, 'Trips, moons and spins all use real times on one clock. The speed button shows how fast it runs. A world spinning too fast to follow is drawn as a blur.'),
+        el('li', {}, 'Worlds are drawn so big that Venus or Mercury could seem to block the Sun for weeks. Seen from another world, they fade into its glare instead. Real crossings are rare and last hours.'),
         el('li', {}, 'Paths are simple ellipses. Worlds do not pull on each other here.'),
         el('li', {}, 'The 3D scenes and reconstructions are original illustrations. The mission images are real observations or maps and have their own credits.')),
       el('h3', {}, 'Controls'),
@@ -509,7 +517,7 @@ function attach(next, kind, options) {
   document.body.dataset.view = kind;
   view.setCalm(state.calm);
   view.setPaused(state.paused);
-  view.setSpeed(SPEEDS[state.speed].daysPerSecond);
+  view.setSpeed(pace());
   syncInsets();
   view.goTo(engineRoute(state.route), options);
   view.setMoon(state.moon);

@@ -30,6 +30,8 @@ uniform float wrap;
 uniform vec3 rimColor;
 uniform float rimStrength;
 uniform float glow;
+uniform float smear;
+uniform float opacity;
 #ifdef EARTH
 uniform sampler2D skyMap;
 uniform float skyShift;
@@ -55,6 +57,13 @@ vec4 readMap(vec2 uv) {
   #endif
   return t;
 }
+// A long exposure: averages the strip of longitude that spins past.
+vec4 sweep(sampler2D tex, vec2 uv) {
+  if (smear <= 0.0) return texture2D(tex, uv);
+  vec4 total = vec4(0.0);
+  for (int i = 0; i < 16; i++) total += texture2D(tex, uv + vec2(((float(i) + 0.5) / 16.0 - 0.5) * smear, 0.0), 2.0);
+  return total / 16.0;
+}
 
 void main() {
   vec3 smoothN = normalize(vNormalW);
@@ -63,14 +72,15 @@ void main() {
   vec3 L = normalize(lightPos - vPosW);
   vec3 V = normalize(cameraPosition - vPosW);
 
-  vec4 surface = readMap(vUv);
+  vec4 surface = smear > 0.0 ? sweep(map, vUv) : readMap(vUv);
   vec3 color = pow(surface.rgb, vec3(2.2));
 
   vec2 e = texel * 1.5;
   float squeeze = max(sin(vUv.y * 3.14159265), 0.12);
   float slopeE = (readMap(vUv + vec2(e.x, 0.0)).a - readMap(vUv - vec2(e.x, 0.0)).a) / (2.0 * e.x * 6.2831853 * squeeze);
   float slopeN = (readMap(vUv + vec2(0.0, e.y)).a - readMap(vUv - vec2(0.0, e.y)).a) / (2.0 * e.y * 3.14159265);
-  vec3 N = normalize(smoothN - bump * (east * slopeE + north * slopeN));
+  float relief = bump * clamp(1.0 - smear * 5.0, 0.0, 1.0);
+  vec3 N = normalize(smoothN - relief * (east * slopeE + north * slopeN));
 
   float facing = dot(N, L);
   float day = pow(clamp((facing + wrap) / (1.0 + wrap), 0.0, 1.0), 1.25);
@@ -89,9 +99,9 @@ void main() {
   vec3 lit;
   #ifdef EARTH
   vec2 skyUv = vec2(vUv.x + skyShift, vUv.y);
-  float cloud = texture2D(skyMap, skyUv).r;
-  float shade = texture2D(skyMap, skyUv + vec2(0.003, 0.002)).r;
-  float town = texture2D(skyMap, vUv).g;
+  float cloud = sweep(skyMap, skyUv).r;
+  float shade = sweep(skyMap, skyUv + vec2(0.003, 0.002)).r;
+  float town = sweep(skyMap, vUv).g;
   float ocean = 1.0 - smoothstep(0.03, 0.14, surface.a);
   float glint = pow(max(dot(smoothN, normalize(L + V)), 0.0), 60.0) * ocean;
   float cloudDay = pow(clamp((dot(smoothN, L) + wrap) / (1.0 + wrap), 0.0, 1.0), 1.1);
@@ -108,7 +118,7 @@ void main() {
   float edge = pow(1.0 - max(dot(smoothN, V), 0.0), 3.0);
   lit += rimColor * rimStrength * edge * (0.06 + 0.94 * smoothstep(-0.35, 0.5, dot(smoothN, L)));
 
-  gl_FragColor = vec4(lit, 1.0);
+  gl_FragColor = vec4(lit, opacity);
   ${OUTPUT}
 }`;
 
@@ -129,6 +139,8 @@ export function planetMaterial(options) {
     rimColor: { value: new THREE.Color(options.rim ?? '#ffffff') },
     rimStrength: { value: options.rimStrength ?? 0 },
     glow: { value: 0 },
+    smear: { value: 0 },
+    opacity: { value: 1 },
   };
   if (options.earth) {
     defines.EARTH = 1;
@@ -262,6 +274,7 @@ export function ringMaterial({ center, light, planetRadius, inner, outer, colors
       span: { value: new THREE.Vector2(inner, outer) },
       dark: { value: new THREE.Color(colors[0]) },
       bright: { value: new THREE.Color(colors[1]) },
+      opacity: { value: 1 },
     },
     vertexShader: /* glsl */ `
 varying vec3 vPosW;
@@ -279,6 +292,7 @@ uniform float planetRadius;
 uniform vec2 span;
 uniform vec3 dark;
 uniform vec3 bright;
+uniform float opacity;
 varying vec3 vPosW;
 varying float vRadius;
 ${NOISE}
@@ -295,7 +309,7 @@ void main() {
   float along = dot(q, L);
   float shadow = along < 0.0 ? smoothstep(planetRadius * 0.95, planetRadius * 1.04, length(q - L * along)) : 1.0;
   vec3 color = mix(dark, bright, n) * (0.1 + shadow * 1.25);
-  gl_FragColor = vec4(color, clamp(density, 0.0, 1.0));
+  gl_FragColor = vec4(color, clamp(density, 0.0, 1.0) * opacity);
   ${OUTPUT}
 }`,
   });

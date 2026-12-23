@@ -72,7 +72,8 @@ Single-key shortcuts work while the 3D view has focus, so they do not get in the
 - **Not to scale.** Sizes and distances are compressed, and small worlds are enlarged.
 - **Not today's sky.** Planets start from a fixed, invented lineup. This is not an ephemeris.
 - **Not an N-body simulation.** Worlds follow simple Kepler ellipses, some gently simplified. They do not affect each other.
-- **Time is mixed on purpose.** Trips around the Sun, and the Moon's trip around Earth, use representative real periods. The moons of the outer planets and the exoplanets run eight times slower than the clock, and all spinning is slowed.
+- **One clock, several speeds.** Every orbit, moon and planet spin uses a representative real period on the same clock. Ride Earth and the Solar System view run it faster than close-ups and Deep Space do, and the speed button always shows the current rate. A globe spinning too fast to follow is drawn as a motion blur, so it never appears to turn at the wrong speed. The Sun and Moon stories and the galaxies do not use this clock.
+- **No transits.** Worlds are drawn so large that every pass of Venus or Mercury would look like an eclipse lasting weeks. Seen from another world, a planet fades into the Sun's glare before the two discs touch. Real transits are rare and last hours; none are predicted here.
 - **Exoplanet surfaces are imagined.** Nobody has seen them.
 - **The black hole is a drawing.** It does not calculate how light bends.
 - **Earth's map is a hand-simplified outline**, so small islands and exact coastlines are missing.
@@ -116,7 +117,7 @@ To add a place, add an entry to `src/data/solar.js` or `src/data/deep.js` and a 
 
 `npm test` covers orbit math, catalog completeness, reading levels, routes and the privacy promises. `tests/entry-point.test.js` also starts the real page and controller with a small stand-in for the browser. It is skipped on Node versions without `registerHooks` (added in 22.15). Nothing is laid out or painted, so also check these by hand in a browser:
 
-1. The opening view shows Earth, and **Ride Earth** keeps moving with it.
+1. The opening view shows Earth, and **Ride Earth** keeps moving with it. At Normal speed, Earth turns once each time the day number changes.
 2. A few places in each region, and both stories from start to finish.
 3. A phone-sized window in both orientations, using touch.
 4. Reduced motion turned on, and `?view=2d`.

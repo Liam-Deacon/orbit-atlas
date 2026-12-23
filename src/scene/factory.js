@@ -1,7 +1,7 @@
 // Building blocks shared by every stage.
 
 import * as THREE from 'three';
-import { RAD, TAU, lapProgress, orbitPosition } from '../lib/orbits.js';
+import { RAD, TAU, lapProgress, orbitPosition, turnBlur } from '../lib/orbits.js';
 import {
   applySurface, atmosphereMaterial, orbitMaterial, planetMaterial, pointsMaterial, ringMaterial, starMaterial,
 } from './materials.js';
@@ -117,6 +117,7 @@ export function createPlanet(ctx, spec, light, priority = 1) {
   anchor.add(tilt);
   const { radius } = spec;
   const isEarth = spec.surface.kind === 'earth';
+  const fades = [];
 
   let ring = null;
   if (spec.ring) {
@@ -140,8 +141,13 @@ export function createPlanet(ctx, spec, light, priority = 1) {
     morph: spec.morph,
   });
   const mesh = new THREE.Mesh(sphereFor(radius), material);
-  mesh.scale.set(...(spec.stretch ?? [1, 1, 1])).multiplyScalar(radius);
+  const [wide, tall, deep] = spec.stretch ?? [1, 1, 1];
+  mesh.scale.set(wide, tall, deep).multiplyScalar(radius);
   tilt.add(mesh);
+  fades.push((amount) => {
+    material.uniforms.opacity.value = amount;
+    material.transparent = amount < 1;
+  });
   ctx.baker.request(spec.surface, (texture) => applySurface(material, texture), priority);
   if (isEarth) {
     ctx.baker.request({ kind: 'earthsky', size: 2048 }, (texture) => { material.uniforms.skyMap.value = texture; }, priority);
@@ -157,6 +163,7 @@ export function createPlanet(ctx, spec, light, priority = 1) {
     }));
     air.scale.setScalar(outer * 1.01);
     anchor.add(air);
+    fades.push((amount) => { air.material.uniforms.strength.value = spec.atmosphere.strength * amount; });
   }
   if (ring) {
     const rings = new THREE.Mesh(new THREE.RingGeometry(ring.inner, ring.outer, 180, 1), ringMaterial({
@@ -164,6 +171,7 @@ export function createPlanet(ctx, spec, light, priority = 1) {
     }));
     rings.rotation.x = -Math.PI / 2;
     tilt.add(rings);
+    fades.push((amount) => { rings.material.uniforms.opacity.value = amount; });
   }
   if (spec.thinRing) {
     const { inner, outer, color } = spec.thinRing;
@@ -173,13 +181,31 @@ export function createPlanet(ctx, spec, light, priority = 1) {
     );
     rings.rotation.x = -Math.PI / 2;
     tilt.add(rings);
+    fades.push((amount) => { rings.material.opacity = 0.32 * amount; });
   }
-  return { anchor, tilt, mesh, material };
+  return {
+    anchor, tilt, mesh, material,
+    /** Points the globe. When it spins too fast to follow, it is drawn as a long exposure. */
+    turn(angle, turnsPerSecond = 0) {
+      const blur = turnBlur(turnsPerSecond);
+      mesh.rotation.y = angle;
+      material.uniforms.smear.value = blur;
+      if (spec.stretch) { // The outline of an egg shape has to blur too.
+        const round = (wide + deep) / 2;
+        mesh.scale.set(wide + (round - wide) * blur, tall, deep + (round - deep) * blur).multiplyScalar(radius);
+      }
+    },
+    /** Fades the whole world with its air and rings. 1 is solid and 0 is hidden. */
+    fade(amount) {
+      anchor.visible = amount > 0;
+      for (const run of fades) run(amount);
+    },
+  };
 }
 
 /** A line or thin ribbon that follows the exact path used by orbitPosition(). */
 export function createOrbitPath(orbit, { color = '#5f8fd0', base, trail, width = 0, steps = 300 } = {}) {
-  const lapOrbit = { ...orbit, phase: 0, period: 1, periodScale: 1 };
+  const lapOrbit = { ...orbit, phase: 0, period: 1 };
   const positions = [];
   const laps = [];
   const index = [];
@@ -231,9 +257,13 @@ export function createPoints(ctx, count, make, options) {
   return points;
 }
 
-/** Turns a tidally locked world so its +X side faces the thing it orbits. */
-export function faceToward(mesh, offset) {
-  mesh.rotation.y = Math.atan2(offset.z, -offset.x);
+const inward = new THREE.Vector3();
+const untilt = new THREE.Quaternion();
+
+/** Turns a tidally locked world about its own axis so its +X side faces the thing it orbits. */
+export function faceToward(planet, offset, turnsPerSecond) {
+  inward.copy(offset).applyQuaternion(untilt.copy(planet.tilt.quaternion).invert());
+  planet.turn(Math.atan2(inward.z, -inward.x), turnsPerSecond);
 }
 
 /** Frees everything a stage created. Shared sphere geometry is left alone. */

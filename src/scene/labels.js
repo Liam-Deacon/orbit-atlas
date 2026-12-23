@@ -61,8 +61,15 @@ export class LabelLayer {
       if (item.body?.visibilityObject) {
         item.body.visibilityObject.visible = item.body.id === focus?.id;
       }
+      const inGlare = Boolean(item.body?.inGlare);
+      if (inGlare !== Boolean(item.inGlare)) {
+        item.inGlare = inGlare;
+        item.node.textContent = `${this.nameOf(item.body.id)}${inGlare ? ', in the Sun’s glare' : ''}`;
+        item.width = item.node.offsetWidth;
+      }
       const belongs = this.belongs(item, focus, wide);
-      const canPick = item.body && !item.body.hidden && (!item.body.visibilityObject || item.body.visibilityObject.visible);
+      // A world that has faded into the glare must not catch taps meant for the Sun.
+      const canPick = item.body && !item.body.hidden && !inGlare && (!item.body.visibilityObject || item.body.visibilityObject.visible);
       if (!belongs && !canPick) continue;
       const source = item.body ?? item.note;
       const position = item.body?.labelPosition ?? source.position;

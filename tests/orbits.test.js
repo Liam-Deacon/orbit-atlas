@@ -92,7 +92,8 @@ test('rideStats counts days, Moon laps and years since boarding', () => {
 });
 
 test('speeds are described in plain words', () => {
-  assert.deepEqual(SPEEDS.map((speed) => describeSpeed(speed.daysPerSecond)), ['1 second = 12 hours', '1 second = 2 days', '1 second = 10 days']);
+  assert.deepEqual(SPEEDS.map((speed) => describeSpeed(speed.daysPerSecond)), ['1 second = 2 hours', '1 second = 12 hours', '1 second = 2 days', '1 second = 10 days']);
+  assert.deepEqual(SPEEDS.map((speed) => describeSpeed(speed.closeUp)), ['1 second = 1 hour', '1 second = 2 hours', '1 second = 6 hours', '1 second = 1 day']);
 });
 
 test('display periods keep the 4:2:1 rhythm of Io, Europa and Ganymede', () => {
