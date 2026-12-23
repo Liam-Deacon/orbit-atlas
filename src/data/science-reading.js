@@ -28,7 +28,7 @@ const entries = [
   [
     "mars",
     "At the bottom of the Hellas basin, you’d stand kilometres below Mars’s reference elevation, even though Mars has no sea level.",
-    "Laser pulses from MOLA measured radius. Subtracting a model gravitational reference surface, the areoid, produces topography. Water-shaped landforms do not on their own show how long Mars stayed wet."
+    "The Mars Orbiter Laser Altimeter timed laser pulses there and back to measure range. Combining range with the spacecraft’s position gives surface radius. Subtracting the radius of the areoid, a gravity-based reference surface, gives elevation. Water-shaped landforms do not on their own show how long Mars stayed wet."
   ],
   [
     "asteroid-belt",
@@ -298,7 +298,7 @@ const entries = [
   [
     "large-magellanic-cloud",
     "A supernova seen in 1987 exploded in this neighbouring galaxy.",
-    "Supernova 1987A compared visible, radio and neutrino signals from the same event. Different signals probed different physical regions."
+    "Astronomers compared visible, radio and neutrino signals from Supernova 1987A from the same event. Different signals probed different physical regions."
   ],
   [
     "small-magellanic-cloud",

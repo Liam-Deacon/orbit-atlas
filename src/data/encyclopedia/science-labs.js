@@ -30,13 +30,13 @@ export const REFERENCES = {
 };
 
 export const MOON_EVIDENCE = [
- {id:'isotopes',title:'A familiar chemical fingerprint',plain:'Earth rocks and Moon rocks have remarkably similar forms of oxygen.',
-  detail:'Oxygen has three stable isotopes: ¹⁶O, ¹⁷O and ¹⁸O. The very small mass-independent difference, Δ′¹⁷O, can distinguish material formed in different reservoirs. Young et al. measured an Earth–Moon offset of −1 ± 5 parts per million (two standard errors) in their samples. That is consistent with no difference in that dataset. Other studies infer small differences among lunar rock types, so do not treat that one number as a comparison of the entire Earth and Moon.',
+ {id:'isotopes',title:'A familiar chemical fingerprint',plain:'Earth rocks and Moon rocks contain oxygen isotopes in remarkably similar proportions.',
+  detail:'Oxygen has three stable isotopes: ¹⁶O, ¹⁷O and ¹⁸O. Δ′¹⁷O measures how far a sample’s ¹⁷O/¹⁶O ratio departs from the value expected for its ¹⁸O/¹⁶O ratio under a reference mass-dependent relationship. Young et al. measured an Earth–Moon difference in this quantity of −1 ± 5 parts per million (two standard errors) in their samples. That is consistent with no difference in that dataset. Other studies infer small differences among lunar rock types, so do not treat that one number as a comparison of the entire Earth and Moon.',
   inference:'A model that makes most of the Moon from a chemically different Theia needs an explanation: mixing, similar starting material, or a larger contribution from Earth. Lunar rocks do not tell us Theia’s starting signature directly.',sources:['isotope','oxygenDepth','canup']},
  {id:'trace-elements',title:'Titanium and tungsten ask different questions',plain:'Oxygen is only one clue. Two metals record other parts of the story.',
   detail:'The titanium isotope measurements are also close after corrections for exposure to cosmic rays. Tungsten is different: a small lunar excess in ¹⁸²W has been measured. The decay of ¹⁸²Hf and the separation of metal from silicate make tungsten sensitive to differentiation; later material added to Earth and Moon can also shift their isotope ratios differently.',
   inference:'Agreement in oxygen and titanium increases the burden on any model with a chemically distinct source. The tungsten offset does not by itself establish a simple percentage of Theia or supply a unique date of the impact.',sources:['titanium','tungsten']},
- {id:'core',title:'A rocky Moon with little iron at its centre',plain:'The Moon has an iron-rich core, but it takes up a much smaller fraction of the Moon’s mass than Earth’s core does.',
+ {id:'core',title:'A rocky Moon with a small iron-rich core',plain:'The Moon has an iron-rich core, but it takes up a much smaller fraction of the Moon’s mass than Earth’s core does.',
   detail:'Seismic waves recorded on Apollo instruments change speed and reflect inside the Moon. Their travel times, together with other geophysical constraints, support a relatively small metallic core. This fits a Moon assembled largely from silicate outer layers rather than a proportional mixture of two whole differentiated planets.',
   inference:'The small core is a useful constraint, not a measurement of the impact angle or a way to tell whether the silicates came from Earth or Theia.',sources:['core','nasa']},
  {id:'volatiles',title:'Volatile-poor does not mean bone dry',plain:'Some materials that escape easily when heated are less plentiful on the Moon. Yet some lunar rocks preserve water.',
@@ -52,7 +52,7 @@ export const MOON_EVIDENCE = [
 
 export const MOON_MODELS = [
  {id:'disk',title:'A giant impact makes a debris disk',status:'Leading family · canonical disk model',art:'disk',
-  simple:'A large world strikes young Earth. Rocky debris goes into orbit and builds the Moon.',
+  simple:'In this model, a large body strikes young Earth and debris in orbit builds the Moon.',
   mechanism:'A grazing collision with a roughly Mars-mass impactor can leave an orbiting disk rich in silicates. Material outside the Roche limit can collect gravitationally; inner disk material evolves before some of it can reach the growing Moon.',
   fits:'Can produce a large satellite with a small metallic core and an angular-momentum budget broadly compatible with the present system.',
   challenge:'Many canonical simulations produce a disk dominated by the impactor. A chemically distinct Theia would then make the remarkably Earth-like oxygen isotope measurements harder to explain.',

@@ -125,7 +125,7 @@ export const SOLAR_BODIES = [
   // and eccentricity; orientation, spin and the surface are also schematic.
   {
     id: 'sedna', radius: 0.47, a: 710, e: 0.71, inclination: 12, node: 144, peri: 311,
-    period: 4160000, phase: 0.008, spin: 50, tilt: 0, minor: true,
+    period: 4630000, phase: 0.008, spin: 50, tilt: 0, minor: true,
     surface: { kind: 'rock', colors: ['#573232', '#a86255', '#cf957c'], params: [2, 4, 0.7, 0.16], seed: 25, size: 512 },
   },
 ];

@@ -149,14 +149,14 @@ export const BLACK_HOLES = [
     sources: cite('blackHoleTypes', 'chandra'),
   },
   {
-    id: 'gw150914', name: 'The first gravitational wave', kind: 'Two black holes merging', distance: 1300000000, swatch: ['#dff0ff', '#6a9cff', '#0a0a20'], line: 'A ripple in space itself',
+    id: 'gw150914', name: 'The first direct gravitational-wave detection', kind: 'Two black holes merging', distance: 1300000000, swatch: ['#dff0ff', '#6a9cff', '#0a0a20'], line: 'A ripple in space itself',
     alt: 'Two black holes circling closer until they join, with a wavy signal growing faster underneath.',
     little: 'Two black holes crashed together long ago. The crash made space itself wobble.',
     junior: 'On 14 September 2015, two detectors in the United States felt a tiny stretch in space, far smaller than an atom’s core. It came from two black holes that merged about 1.3 billion years ago. Turned into sound, it is a short “chirp”.',
     teen: 'Black holes of about 36 and 29 Suns became one of about 62. The missing three Suns’ worth of mass left as gravitational waves. For an instant that was more power than all the stars in the visible universe put together. Hundreds of such events have now been recorded.',
     history: [
       ['1916', 'Albert Einstein predicted gravitational waves. He thought they might never be found.'],
-      ['14 September 2015', 'The two LIGO detectors recorded the signal called GW150914.'],
+      ['14 September 2015', 'The two LIGO detectors recorded GW150914, the first direct gravitational-wave detection. Binary-pulsar measurements had already provided indirect evidence of gravitational radiation.'],
       ['2017', 'Rainer Weiss, Barry Barish and Kip Thorne received the Nobel Prize in Physics.'],
       ['2025', 'A much clearer signal supported Hawking’s rule that the total area of black holes never shrinks in a merger.'],
     ],
