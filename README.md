@@ -32,6 +32,7 @@ Asset paths are relative (`base: './'`), so the site works at a project address 
 - **Science Lab:** compare five modern Moon formation models and three historical alternatives. The 13+ view separates measurements from inferences and includes isotope results, the lunar core, volatile depletion, ages, tides and a worked Roche-limit estimate. Four additional labs explain stars, exoplanet measurements, redshift and planetary interiors.
 - **Image Gallery:** all locally served mission images remain accessible, with credits. The new lunar photographs and mosaic are separated from model schematics, and encyclopedia articles keep their explanatory diagrams alongside any mission photo.
 
+- **Ask the Atlas:** ask a question in your own words and get quotes from the atlas, links to the exact sections, and the sources those sections cite. See [Ask the Atlas](#ask-the-atlas).
 - **Orbit Encyclopedia:** use the heading button or open Earth History, Stars and Galaxies from the home screen. Eight planet profiles include 36 illustrated eras, interiors, space missions and clues about how we know.
 - **Cosmic Origins:** ten ordered chapters from the hot early universe to Earth and the Moon, opened from the home screen or the encyclopedia. Each keeps what is measured apart from what a model infers. Two time rulers show the chapters to scale or in powers of ten, and a small lab stretches space from any home galaxy.
 - **Nebulae and Planet Systems:** ten nebulae sorted by type, and ten unusual systems with a scrubbable orbit diagram. Where widths are measured, the planets line up beside Earth at one scale.
@@ -116,6 +117,10 @@ Three.js is used under the MIT License.
 | `src/scene/engine.js` | Renderer, camera flights and the single animation loop |
 | `src/scene/surfaces.js` | Planet surfaces, painted once on the GPU |
 | `src/scene/*-stage*.js` | The solar system, deep space and story scenes |
+| `src/data/guide-index.js` | Turns the atlas's own data into quotable sections for Ask the Atlas |
+| `src/lib/guide-search.js` | Reads a question, finds sections, picks quotes. No DOM or network. |
+| `src/lib/guide-model.js` | Optional summaries from a browser's built-in model, and the checks on them |
+| `src/ui/guide.js`, `src/ui/guide.css` | The Ask the Atlas window |
 | `src/ui/` | DOM helpers, read-aloud and the 2D view |
 | `src/main.js` | State, routes, panels and keyboard |
 | `tests/` | Node tests for the data, the math and the project's promises |
@@ -149,6 +154,9 @@ Asteroids and comets are reading pages with no 3D body. Their text is in `src/da
 9. **Cosmic Origins** from first chapter to last on a phone-sized window, both rulers, and one planet system playing.
 
 `tests/origins-routes.test.js` runs the real encyclopedia against a small stand-in for a web page. It checks routes and clicks, not appearance, and is skipped on Node versions without `module.registerHooks`.
+
+10. **Ask the Atlas** on a phone with the on-screen keyboard open: the question box stays visible, and a section link lands on the right heading.
+11. **Ask the Atlas** in desktop Chrome with the built-in model: download, cancel, summary, and the 3D view resuming afterwards. The tests use a simulated model, never the real one.
 
 ## Science reading, terrain and mission journeys
 
@@ -198,3 +206,56 @@ Open **Atlas** and turn on **Space music** for a slow, quiet background of soft 
 - The switch is hidden in browsers without Web Audio.
 
 `src/lib/ambient-score.js` chooses the notes. It is seeded, so the piece is the same every time, and each pass over its eight chords varies. `src/ui/ambient-music.js` builds the sound, the playback rules and the menu switch. The tests render that same graph through a small Web Audio stand-in (`tests/helpers/offline-audio.js`) to check level, clicks and silence. They cannot judge how it sounds, so listen to it in a browser, on a phone too, after changing it.
+
+## Ask the Atlas
+
+Open it from the **Atlas** menu, or with **Ask** in the encyclopedia. From an article, "it" means the thing on that page.
+
+**What an answer is.** The guide searches the atlas's own text on your device and shows what it finds word for word. It is a search with a conversation around it, not a chatbot. Each answer has:
+
+- quotes, each with a link that opens the exact place, story step or encyclopedia section it came from
+- the sources that section cites, copied from the atlas's own citations. Science mode lists research papers first and adds evidence and interpretation notes
+- a note when the atlas marks something as a leading idea or an open question
+- related pages and follow-up questions
+
+Follow-ups such as "how big is it?" or "tell me more" use the last subject, and the window says which subject it assumed. A spelling guess is shown too. If nothing fits, it says it could not find an answer, cites nothing and suggests related pages.
+
+**Reading modes.** The mode picker rewrites the last answer. If only the wording for older readers has the figure asked for, that wording is used and labelled.
+
+**Privacy.** Questions are not saved, sent or put in the address. The last 12 turns stay in memory until you press Clear or leave the page. There is no microphone or speech recognition. **Listen** reads an answer aloud only when pressed, with the on-device voices described above.
+
+**Limits.** It matches words, a list of synonyms and simple question types. It understands English only, does no arithmetic, and can miss an answer that is worded very differently. It knows nothing outside the atlas.
+
+### Optional summaries from the browser's own model
+
+Some desktop versions of Chrome include a language model that pages can use through the [Prompt API](https://developer.chrome.com/docs/ai/prompt-api). See Chrome's [requirements](https://developer.chrome.com/docs/ai/get-started). Availability varies by version, device, free storage and settings, and most phones do not have it. Without it, the window says so and quotes work as usual.
+
+- Opening the window only asks the browser whether a model is there. A download starts only from its own button, shows progress and can be cancelled. The browser gets the model from its maker, and it can be several gigabytes.
+- A summary is written only when you press **Summarize with on-device AI** under an answer. The model gets the question and the quotes on screen, in a new session that is closed afterwards.
+- Input and output are capped, one job runs at a time, and it stops after 60 seconds, on Cancel or when the window closes. The 3D view rests meanwhile.
+- Summaries are labelled **AI-generated**, and every sentence must point to a quote. Sentences with missing or invalid references, links, or numbers and names that are not in the quotes are dropped. These checks catch obvious slips. **They do not prove a summary is right**, so the quotes stay above it.
+- The model never supplies a link or source. Those come only from the search.
+- Summaries are off in the ages 5–7 mode.
+
+### Adding content
+
+The guide builds its index from the existing data modules the first time it opens, so there is no separate copy to update.
+
+| You add | What to do |
+| --- | --- |
+| An entry in an existing collection (catalog, stars, galaxies, planets, Earth history, stories, journeys, labs) | Nothing |
+| A new collection of articles | Nothing, once `installEncyclopedia()` includes it in its `articles` table. The guide reads that live table. |
+| A timeline page | Call `collectTimeline()` from a collector. It takes the same shape as `JOURNEYS`: `{ id, name, category, page, tagline, events: [{ date, title, plain, science }], sources }`. |
+| Another kind of page | Write a collector, `(add) => { add.topic(…); add.section(…); }`, and add it to `COLLECTORS` in `src/data/guide-index.js` or pass it to `installGuide({ collectors })`. |
+
+The comment at the top of `src/data/guide-index.js` lists the fields of a section. Three rules matter:
+
+1. Every section needs at least one `https` source. Sections without one are skipped and never quoted.
+2. `route`, `press` and `reveal` must match the page: the route that opens it, the buttons to press, and the headings to scroll to.
+3. Add everyday names people would type to `ALIASES`, or as `aliases` on the entry.
+
+`npm test` opens every encyclopedia section link on the real page code and checks that the quoted words are there. New fields inside an existing entry type still need a line in that type's collector.
+
+### Possible later: a model that runs in more browsers
+
+[WebLLM](https://webllm.mlc.ai/docs/) and [Transformers.js](https://huggingface.co/docs/transformers.js/en/index) can run open models in the page with WebGPU. Neither is included. Each would add a dependency, a large third-party model download, and a change to the "nothing from another site" promise and its tests, so that is a separate decision. One would plug in as `installGuide({ model })`, with the same `check`, `prepare` and `answer` functions as `createOnDeviceModel()` in `src/lib/guide-model.js`. Its `answer` must pass replies through `validateGenerated()`, as the built-in one does.

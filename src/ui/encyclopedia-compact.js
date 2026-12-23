@@ -74,15 +74,17 @@ export function explorerFigure(entry) {
       el('a',{href:typeof source==='string'?source:source.url,target:'_blank',rel:'noopener noreferrer'},credit)));
 }
 
-export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
+export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, ask }) {
   const dialog=el('dialog',{class:'dialog atlas-library','aria-labelledby':'atlas-library-title'});
   const heading=el('h2',{id:'atlas-library-title'},'Orbit Encyclopedia');
   const body=el('div',{class:'dialog__body'});
   const close=el('button',{type:'button',class:'round','aria-label':'Close encyclopedia',onclick:()=>dismiss()},'×');
-  const head=el('div',{class:'dialog__head'},heading,close);
+  let oldHash='', originFocus=null, page=null;
+  const askButton=ask&&el('button',{type:'button',class:'button button--quiet atlas-library__ask','aria-label':'Ask the Atlas',onclick:()=>ask(page)},'Ask');
+  const head=el('div',{class:'dialog__head'},heading,askButton,close);
   dialog.append(head,body);
   document.body.append(dialog);
-  let oldHash='', originFocus=null, originKey='';
+  let originKey='';
   const path = () => /^#encyclopedia(?:\/([^/?#]+))?(?:\/([^/?#]+))?$/.exec(location.hash);
   function dismiss() { history.replaceState(null,'',location.pathname+location.search+oldHash); dialog.close(); }
   dialog.addEventListener('cancel', (ev)=>{ev.preventDefault();dismiss();});
@@ -105,6 +107,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
   const button=(t,fn,p={})=>el('button',{type:'button',class:'button',onclick:fn,...p},t);
   function render(category,id){
     if(!tabs.some(([t])=>t===category))category='planets';
+    page={category,id};
     const nav=el('nav',{class:'atlas-library__nav','aria-label':'Encyclopedia sections'},tabs.map(([key,title])=>button(title,()=>open(key),{'aria-current':category===key?'page':null})));
     const age=el('select',{'aria-label':'Encyclopedia reading age',onchange:(event)=>{
       const scroll=body.scrollTop; setLevel(event.target.value); render(category,id); body.scrollTop=scroll; body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();
@@ -334,5 +337,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory }) {
     ...COMPARE_SEARCH,
   ];
   const openObject = id => articles[id] && open(categoryFor(articles[id]),id);
-  return {open,openObject,readLocation,searchExtras};
+  // `articles` and `body` let Ask the Atlas index what is really here and point at it.
+  // Its `close` leaves focus alone, because the caller is about to move it.
+  return {open,openObject,readLocation,searchExtras,articles,body,close:()=>{if(dialog.open){originFocus=null;dismiss();}}};
 }

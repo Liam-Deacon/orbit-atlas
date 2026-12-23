@@ -1,0 +1,476 @@
+// Ask the Atlas: the conversation window.
+// Questions are answered by guide-search.js from the atlas's own pages. The
+// conversation lives in this module's memory, is capped, and is gone on reload.
+// Every piece of text is added as a text node, so nothing in it can become markup.
+
+import { LEVELS, routeToHash } from '../data/catalog.js';
+import { buildGuideContent, labFor } from '../data/guide-index.js';
+import { MAX_QUESTION, answerQuestion, contextFor, createGuide, nextQuestions, sourceKind, topicOnPage } from '../lib/guide-search.js';
+import { createOnDeviceModel } from '../lib/guide-model.js';
+import { el, icon } from './dom.js';
+
+export const MAX_TURNS = 12;
+const EXAMPLES = {
+  little: ['What is a black hole?', 'How big was T. rex?', 'How many moons does Saturn have?'],
+  junior: ['Why is Mars red?', 'What killed the dinosaurs?', 'What will happen to the Sun?'],
+  teen: ['How do we find exoplanets?', 'What is Jupiter made of?', 'Compare Venus and Mars'],
+  science: ['How did the Moon form?', 'What is redshift?', 'How do we know the Big Bang happened?'],
+};
+const OLDER = {
+  older: ['Written for older readers', 'The page may show this only in an older reading mode.'],
+  science: ['From the Science notes', 'The page shows this in Science mode.'],
+};
+const FAILED = {
+  cancelled: 'Stopped.',
+  timeout: 'That took too long, so it was stopped.',
+  busy: 'Another summary is still being written.',
+  'not-ready': 'The browser’s model is not ready.',
+};
+
+// ---- Showing the exact section -------------------------------------------------------
+
+const clean = (text) => (text ?? '').replace(/\s+/g, ' ').trim();
+
+/** Opens the right part of a page that is already on screen, then moves focus to it. */
+export function revealSection(root, { pick = null, press = [], reveal = [] } = {}) {
+  if (!root) return null;
+  const menu = pick && [...root.querySelectorAll('select')].find((node) => node.getAttribute('aria-label') === pick.label);
+  if (menu) {
+    menu.value = pick.value;
+    menu.dispatchEvent(new Event('change'));
+  }
+  for (const label of press.map(clean)) {
+    const button = [...root.querySelectorAll('button')].find((node) => clean(node.getAttribute('aria-label')) === label || clean(node.textContent) === label);
+    if (button && button.getAttribute('aria-expanded') !== 'true' && button.getAttribute('aria-pressed') !== 'true') button.click();
+  }
+  const nodes = [...root.querySelectorAll('h2, h3, h4, h5, summary, dt, strong, p, img, svg')];
+  for (const text of reveal.map(clean)) {
+    const target = nodes.find((node) => clean(node.textContent) === text || clean(node.getAttribute('aria-label') ?? node.getAttribute('alt')) === text);
+    if (!target) continue;
+    for (let node = target; node && node !== root; node = node.parentElement) if (node.tagName === 'DETAILS') node.open = true;
+    if (target.tagName !== 'SUMMARY') target.setAttribute('tabindex', '-1');
+    target.classList.add('guide-target');
+    target.addEventListener('blur', () => target.classList.remove('guide-target'), { once: true });
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+    return target;
+  }
+  return null;
+}
+
+const hashFor = (route) => (route.view === 'article'
+  ? `#encyclopedia/${route.category}${route.id ? `/${route.id}` : ''}`
+  : routeToHash({ mode: route.view, id: route.id, step: route.step ?? 0 }));
+
+const chip = (label, onclick) => el('button', { type: 'button', class: 'button button--quiet guide__chip', onclick }, label);
+const chips = (title, items) => items.length > 0 && el('div', { class: 'guide__chips', role: 'group', 'aria-label': title }, el('p', { class: 'guide__small' }, title), items);
+const external = ({ title, url }) => el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, title, el('span', { class: 'sr' }, ' (opens another website in a new tab)'));
+
+/**
+ * `openArticle(category, id)`, `openPlace(id)` and `openStory(id, step)` go to a page
+ * and return the element that shows it. `articles` is the encyclopedia's live table.
+ */
+export function installGuide({
+  getLevel, setLevel, openArticle, openPlace, openStory, articles, categoryFor, collectors,
+  narrator = null, suspendView = () => {}, resumeView = () => {}, model = createOnDeviceModel(),
+}) {
+  let guide = null;
+  let turns = [];
+  let context = null;
+  let suggestFor = null;
+  let modelState = null;
+  let download = null;
+  let job = null;
+  let speaking = null;
+  let turnCount = 0;
+
+  /** The index is built the first time the window opens, not while the app starts. */
+  const ready = () => { guide ??= createGuide(buildGuideContent({ articles, categoryFor, collectors })); return guide; };
+  const topicName = (id) => guide?.content.topics.get(id)?.name ?? '';
+  const touch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const quotesOnly = () => getLevel() === 'little';
+
+  // ---- Fixed parts of the window
+
+  const title = el('h2', { id: 'guide-title', tabindex: '-1' }, 'Ask the Atlas');
+  const mode = el('select', { 'aria-label': 'Reading mode for answers', onchange: () => setLevel(mode.value) },
+    LEVELS.map((level) => el('option', { value: level.id }, level.ages ?? level.name)));
+  const clear = el('button', { type: 'button', class: 'button button--quiet guide__clear', onclick: reset }, 'Clear');
+  const head = el('div', { class: 'dialog__head' }, title,
+    el('div', { class: 'guide__tools' }, mode, clear,
+      el('button', { type: 'button', class: 'round round--small', 'aria-label': 'Close Ask the Atlas', onclick: () => close() }, icon('close'))));
+  const intro = el('div', { class: 'guide__intro' });
+  const answers = el('div', { class: 'guide__answers' });
+  const log = el('div', { class: 'dialog__body guide__log', role: 'region', 'aria-label': 'Conversation', tabindex: '0' }, intro, answers);
+  const status = el('p', { class: 'sr', role: 'status' });
+  const subject = el('div', { class: 'guide__subject', hidden: true });
+  const input = el('input', {
+    id: 'guide-question', type: 'text', maxlength: MAX_QUESTION, autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send',
+    placeholder: 'Ask about space, Earth or dinosaurs', 'aria-describedby': 'guide-privacy',
+  });
+  const form = el('form', { class: 'guide__form', onsubmit: submit }, subject,
+    el('div', { class: 'guide__row' }, el('label', { class: 'sr', for: input.id }, 'Your question'), input, el('button', { type: 'submit', class: 'button button--amber' }, 'Ask')),
+    el('p', { class: 'guide__small', id: 'guide-privacy' }, 'Looked up on this device. Your questions are not saved or sent.'));
+  const dialog = el('dialog', { class: 'dialog guide', 'aria-labelledby': title.id }, head, log, form, status);
+  document.body.append(dialog);
+
+  const say = (text) => { status.textContent = text; };
+
+  // ---- Moving to a page
+
+  function go(route, section) {
+    close();
+    const root = route.view === 'article' ? openArticle(route.category, route.id) : route.view === 'story' ? openStory(route.id, route.step ?? 0) : openPlace(route.id);
+    revealSection(root, section);
+  }
+
+  /** A real link, so it can be copied or opened in a new tab. A plain click stays in the app. */
+  const pageLink = (route, label, section) => el('a', {
+    href: hashFor(route),
+    onclick: (event) => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      go(route, section);
+    },
+  }, label);
+
+  // ---- One answer
+
+  function passageNode(answer, passage, number) {
+    const [older, where] = OLDER[passage.writtenFor] ?? [];
+    const place = [passage.topicName, passage.heading === passage.topicName ? '' : passage.heading].filter(Boolean).join(' › ');
+    const plain = answer.level === 'little';
+    return el('li', { class: 'guide__passage', tabindex: '-1' },
+      passage.added && el('p', { class: 'guide__small' }, 'Also in the Science notes'),
+      passage.lead && el('p', { class: 'guide__lead' }, passage.lead),
+      el('blockquote', {}, passage.before && '… ', passage.quote, passage.after && ' …'),
+      el('p', { class: 'guide__where' }, el('span', { class: 'guide__number' }, `[${number}]`), ' ', pageLink(passage.route, place, passage), older && el('span', { class: 'guide__tag' }, older)),
+      where && el('p', { class: 'guide__small' }, where),
+      passage.status && el('p', { class: `evidence evidence--${passage.status.id}` }, el('b', {}, passage.status.label), !plain && passage.status.text && el('span', {}, passage.status.text)),
+      !plain && passage.method && el('p', { class: 'guide__small' }, `How this is known: ${passage.method}`),
+      !plain && passage.note && el('p', { class: 'guide__small' }, passage.note));
+  }
+
+  /** Citations are copied from the pages quoted, and say which quote each one belongs to. */
+  function sourcesNode(answer) {
+    const science = answer.level === 'science';
+    const numbers = (list) => `cited for ${list.map((n) => `[${n}]`).join(' ')}`;
+    const lab = science && labFor(guide.content.topics.get(answer.passages[0].topic));
+    const more = lab && !answer.passages.some((passage) => passage.topic === lab.topic) ? lab.sources.filter((source) => !answer.sources.some(({ url }) => url === source.url)) : [];
+    return el('details', { class: 'grownups guide__sources', open: science },
+      el('summary', {}, `Sources (${answer.sources.length})`),
+      el('p', { class: 'guide__small' }, 'The quotes are the atlas’s own words. These are the pages its entries cite. The links leave the atlas.'),
+      el('ul', {}, answer.sources.map((source) => el('li', {}, external(source), el('small', {}, `${source.kind.label} · ${numbers(source.passages)}`)))),
+      more.length > 0 && [
+        el('p', { class: 'guide__small' }, 'Further reading, not used in the quotes above: ', pageLink(lab.route, `Science Lab, ${topicName(lab.topic)}`)),
+        el('ul', {}, more.map((source) => el('li', {}, external(source), el('small', {}, sourceKind(source.url).label)))),
+      ]);
+  }
+
+  function drawTurn(turn) {
+    const { answer } = turn;
+    turn.heading = el('h3', { class: 'guide__question', tabindex: '-1' }, el('span', { class: 'sr' }, 'You asked: '), answer.question);
+    turn.passages = answer.passages.map((passage, i) => passageNode(answer, passage, i + 1));
+    turn.listen = narrator && answer.passages.length > 0 && el('button', { type: 'button', class: 'button button--quiet', onclick: () => listen(turn) });
+    turn.summary = el('div', { class: 'guide__summary' });
+    const followUps = answer.followUps.map((question) => chip(question, () => ask(question, { from: answer.context })));
+    const related = answer.related.map((item) => el('li', {}, pageLink(item.route, item.name), el('small', {}, item.kind)));
+    const node = el('article', { class: `guide__turn guide__turn--${answer.kind}` },
+      turn.heading,
+      answer.corrected.length > 0 && el('p', { class: 'guide__small' }, `I read ${answer.corrected.map(({ from, to }) => `“${from}” as “${to}”`).join(' and ')}.`),
+      answer.followsFrom && el('p', { class: 'guide__small' }, `Still talking about ${answer.followsFrom}. `,
+        el('button', { type: 'button', class: 'guide__link', onclick: () => ask(answer.question, { from: turn.from, wide: true }) }, 'Search everything instead')),
+      el('p', { class: 'guide__message' }, answer.message),
+      answer.hypothetical && el('p', { class: 'idea' }, el('b', {}, 'Just an idea.'), ' Not proven, and not a real place to visit.'),
+      turn.passages.length > 0 && el('ol', { class: 'guide__passages' }, turn.passages),
+      answer.sources.length > 0 && sourcesNode(answer),
+      el('div', { class: 'guide__actions' }, turn.listen, answer.objects.map(({ id, name }) => chip(`Fly to ${name}`, () => go({ view: 'place', id })))),
+      turn.summary,
+      chips(`Ask more about ${answer.subject?.name}`, followUps),
+      related.length > 0 && el('details', { class: 'grownups', open: answer.kind !== 'answer' },
+        el('summary', {}, answer.relatedIsMatch ? 'Related pages' : 'Places to start'), el('ul', { class: 'guide__related' }, related)));
+    if (turn.node) turn.node.replaceWith(node);
+    else answers.append(node);
+    turn.node = node;
+    drawSummary(turn);
+    narratorChanged();
+  }
+
+  // ---- Asking
+
+  function submit(event) {
+    event.preventDefault();
+    ask(input.value, { typed: true });
+  }
+
+  function ask(question, { from = context, wide = false, typed = false } = {}) {
+    if (!clean(question)) {
+      input.focus();
+      return;
+    }
+    stopWork();
+    const answer = answerQuestion(ready(), question, { level: getLevel(), context: from, wide });
+    const turn = { id: turnCount += 1, from, wide, answer, node: null, ai: null };
+    turns.push(turn);
+    while (turns.length > MAX_TURNS) turns.shift().node.remove();
+    context = answer.context;
+    suggestFor = null;
+    drawTurn(turn);
+    drawSubject();
+    if (typed) input.value = '';
+    // A keyboard stays ready for the next question. On touch it would cover the answer.
+    if (typed && !touch()) input.focus();
+    else turn.heading.focus({ preventScroll: true });
+    turn.node.scrollIntoView({ block: 'start' });
+    announce(answer);
+  }
+
+  const announce = (answer) => say([answer.message, answer.passages[0] && [answer.passages[0].lead, answer.passages[0].quote].filter(Boolean).join(': ')].filter(Boolean).join(' '));
+
+  function refreshLast() {
+    const turn = turns.at(-1);
+    if (!turn || turn.answer.level === getLevel()) return;
+    stopWork();
+    turn.answer = answerQuestion(ready(), turn.answer.question, { level: getLevel(), context: turn.from, wide: turn.wide });
+    turn.ai = null;
+    context = turn.answer.context;
+    drawTurn(turn);
+    announce(turn.answer);
+  }
+
+  function drawSubject() {
+    const names = (context?.topics ?? []).slice(0, 2).map(topicName).filter(Boolean);
+    subject.hidden = !names.length;
+    if (!names.length) {
+      subject.replaceChildren();
+      return;
+    }
+    const questions = suggestFor ? nextQuestions(guide, suggestFor).slice(0, 3) : [];
+    subject.replaceChildren(
+      el('p', { class: 'guide__small' }, `“It” means ${names.join(' and ')}. `, el('button', { type: 'button', class: 'guide__link', onclick: () => { context = null; suggestFor = null; drawSubject(); input.focus(); } }, 'Forget this')),
+      ...questions.map((question) => chip(question, () => ask(question))));
+  }
+
+  function drawIntro() {
+    const level = getLevel();
+    mode.value = level;
+    intro.replaceChildren(...[
+      el('p', {}, 'Ask a question. I look it up in this atlas and show its exact words, where they are from, and the sources behind them. If it is not here, I say so.'),
+      chips('Try one of these', EXAMPLES[level].map((question) => chip(question, () => ask(question, { from: null })))),
+      modelPanel(),
+    ].filter(Boolean));
+  }
+
+  function reset() {
+    stopWork();
+    turns = [];
+    context = null;
+    suggestFor = null;
+    answers.replaceChildren();
+    input.value = '';
+    drawIntro();
+    drawSubject();
+    log.scrollTop = 0;
+    say('Conversation cleared.');
+    if (touch()) title.focus();
+    else input.focus();
+  }
+
+  // ---- Read aloud, only when asked and only with on-device voices
+
+  function listen(turn) {
+    if (speaking === turn) {
+      narrator.stop();
+      return;
+    }
+    narrator.speak([turn.answer.message, ...turn.answer.passages.map((passage) => [passage.lead, passage.quote].filter(Boolean).join('. '))].join(' '));
+    speaking = turn;
+    narratorChanged();
+  }
+
+  function narratorChanged() {
+    if (!narrator?.speaking) speaking = null;
+    for (const turn of turns) {
+      if (!turn.listen) continue;
+      turn.listen.hidden = !narrator.available;
+      turn.listen.replaceChildren(icon(speaking === turn ? 'stop' : 'speak'), el('span', {}, speaking === turn ? 'Stop' : 'Listen'));
+    }
+  }
+
+  // ---- Optional summaries from the browser's own model
+
+  function setModel(state) {
+    modelState = state;
+    drawIntro();
+    turns.forEach(drawSummary);
+  }
+
+  function modelPanel() {
+    if (!modelState) return null;
+    const about = {
+      unsupported: 'This browser has no built-in language model for the atlas to use. Answers are quotes from the atlas, which is the most reliable part anyway.',
+      downloadable: 'Your browser can add its own language model to write short summaries of the quotes. It runs on this device. The browser downloads it from its maker, not from the atlas. It can be several gigabytes, and other sites may use it too.',
+      available: 'Your browser’s own language model is ready. Press “Summarize with on-device AI” under an answer to use it. Summaries can be wrong, so the quotes always stay in view.',
+    };
+    about.unavailable = about.unsupported;
+    about.downloading = about.downloadable;
+    const text = quotesOnly() ? 'AI summaries are off in the ages 5–7 mode. Answers are quotes from the atlas.' : about[modelState];
+    const offer = !quotesOnly() && ['downloadable', 'downloading'].includes(modelState);
+    return el('details', { class: 'grownups guide__model', open: Boolean(download) },
+      el('summary', {}, 'Optional AI summaries'), el('p', { class: 'guide__small' }, text),
+      offer && !download?.active && el('button', { type: 'button', class: 'button button--quiet', onclick: getModel }, modelState === 'downloading' ? 'Continue the browser’s download' : 'Download the browser’s model'),
+      download?.active && [download.bar, download.label, el('button', { type: 'button', class: 'button button--quiet', onclick: () => download?.controller.abort() }, 'Cancel')],
+      download?.message && el('p', { class: 'guide__small', role: 'status' }, download.message));
+  }
+
+  /**
+   * Runs only from the button above. Opening the window never starts a download.
+   * It carries on if this window is closed, until it is cancelled or the page goes.
+   */
+  async function getModel() {
+    if (download?.active) return;
+    const mark = download = {
+      active: true, message: '', controller: new AbortController(),
+      bar: el('progress', { max: '1', 'aria-label': 'Model download' }),
+      label: el('p', { class: 'guide__small' }, 'Starting. This can take a long time.'),
+    };
+    const work = model.prepare({
+      signal: mark.controller.signal,
+      onProgress: (share) => {
+        mark.bar.value = share;
+        mark.label.textContent = share < 1 ? `${Math.floor(share * 100)}% downloaded` : 'Downloaded. Getting it ready.';
+      },
+    });
+    drawIntro();
+    let message = 'The model is ready.';
+    try {
+      await work;
+    } catch (error) {
+      message = error.code === 'cancelled' ? 'Stopped. The browser may keep what it already downloaded.' : 'The browser could not get its model ready. Quotes still work as usual.';
+    }
+    const state = await model.check();
+    download = { active: false, message };
+    setModel(state);
+    say(message);
+  }
+
+  function drawSummary(turn) {
+    const { ai, answer } = turn;
+    const start = (label) => el('button', { type: 'button', class: 'button button--quiet', onclick: () => summarise(turn) }, label);
+    const offered = modelState === 'available' && answer.level !== 'little' && answer.passages.length > 0;
+    let parts = [];
+    if (ai?.state === 'working') {
+      parts = [el('p', { class: 'guide__small' }, 'Writing a summary on this device. The 3D view is resting.'), el('button', { type: 'button', class: 'button button--quiet', onclick: () => job?.abort() }, 'Cancel')];
+    } else if (ai?.state === 'done') {
+      parts = [el('aside', { class: 'guide__generated', 'aria-label': 'AI-generated summary' },
+        el('p', { class: 'guide__label' }, el('b', {}, 'AI-generated.'), ' It can be wrong. Check it against the quotes above.'),
+        el('p', {}, ai.sentences.flatMap(({ text, passages }) => [`${text} `, ...passages.flatMap((n) => [el('button', { type: 'button', class: 'guide__cite', 'aria-label': `See quote ${n}`, onclick: () => showQuote(turn, n) }, `[${n}]`), ' '])])),
+        ai.dropped > 0 && el('p', { class: 'guide__small' }, `${ai.dropped === 1 ? '1 sentence was' : `${ai.dropped} sentences were`} left out because the quotes did not clearly support ${ai.dropped === 1 ? 'it' : 'them'}.`))];
+    } else if (ai) {
+      parts = [el('p', { class: 'guide__small' }, ai.message), offered && start('Try again')];
+    } else if (offered) {
+      parts = [start('Summarize with on-device AI')];
+    }
+    turn.summary.replaceChildren(...parts.filter(Boolean));
+  }
+
+  function showQuote(turn, number) {
+    const node = turn.passages[number - 1];
+    node?.focus({ preventScroll: true });
+    node?.scrollIntoView({ block: 'center' });
+  }
+
+  async function summarise(turn) {
+    if (job) return;
+    const mine = job = new AbortController();
+    const { answer } = turn;
+    turn.ai = { state: 'working' };
+    drawSummary(turn);
+    say('Writing a summary on this device.');
+    let ai;
+    // The model and the 3D scene would compete for the same chip and memory.
+    suspendView();
+    try {
+      const result = await model.answer({
+        question: answer.followsFrom ? `${answer.question} (about ${answer.followsFrom})` : answer.question,
+        passages: answer.passages, level: answer.level, signal: mine.signal,
+      });
+      ai = result.sentences.length ? { state: 'done', ...result } : { state: 'none', message: 'The model’s reply was not clearly supported by the quotes, so it is not shown. The quotes above are the answer.' };
+    } catch (error) {
+      ai = { state: 'failed', message: `${FAILED[error.code] ?? 'The browser’s model could not do that.'} The quotes above are the answer.` };
+      if (error.code === 'not-ready') model.check().then(setModel);
+    } finally {
+      resumeView();
+      if (job === mine) job = null;
+    }
+    // The answer may have been cleared or redrawn for another reading mode meanwhile.
+    if (!turns.includes(turn) || turn.answer !== answer) return;
+    turn.ai = ai;
+    drawSummary(turn);
+    say(ai.state === 'done' ? `AI-generated summary. It can be wrong. ${ai.sentences.map(({ text }) => text).join(' ')}` : ai.message);
+  }
+
+  /** Stops a summary, and any reading aloud this window started. */
+  function stopWork() {
+    job?.abort();
+    if (speaking) narrator.stop();
+  }
+
+  // ---- Opening and closing
+
+  const viewport = window.visualViewport;
+  /** Keeps the question box above an on-screen keyboard. */
+  function fit() {
+    const keyboard = viewport && viewport.scale < 1.05 && viewport.height < window.innerHeight - 100;
+    dialog.toggleAttribute('data-keyboard', Boolean(keyboard));
+    if (!keyboard) return;
+    dialog.style.setProperty('--guide-height', `${Math.max(0, Math.floor(viewport.height - 12))}px`);
+    dialog.style.setProperty('--guide-top', `${Math.floor(viewport.offsetTop + 6)}px`);
+  }
+
+  /** `page` is the encyclopedia page it was opened from, so "it" can mean that page. */
+  function open(page = null) {
+    ready();
+    const topic = page && topicOnPage(guide, page.category, page.id);
+    if (topic) {
+      context = contextFor(guide, topic.id);
+      suggestFor = topic.id;
+    }
+    drawIntro();
+    drawSubject();
+    refreshLast();
+    if (!dialog.open) {
+      dialog.showModal();
+      viewport?.addEventListener('resize', fit);
+      viewport?.addEventListener('scroll', fit);
+      fit();
+    }
+    if (touch()) title.focus();
+    else input.focus();
+    if (modelState === null) model.check().then(setModel);
+  }
+
+  function close() {
+    if (dialog.open) dialog.close();
+  }
+
+  dialog.addEventListener('close', () => {
+    stopWork();
+    viewport?.removeEventListener('resize', fit);
+    viewport?.removeEventListener('scroll', fit);
+    dialog.removeAttribute('data-keyboard');
+  });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
+
+  return {
+    open,
+    close,
+    narratorChanged,
+    levelChanged() {
+      mode.value = getLevel();
+      if (!dialog.open) return;
+      drawIntro();
+      refreshLast();
+    },
+  };
+}

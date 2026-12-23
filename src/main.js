@@ -20,6 +20,8 @@ import { renderExplorerDetails, explorerStatFilter } from './ui/explorer-details
 import { TERRAIN } from './data/terrain.js';
 import { keepPlainFact } from './data/planet-metrics.js';
 import { renderMetricTiles, renderPuzzleLinks } from './ui/planet-compare.js';
+import { installGuide } from './ui/guide.js';
+import './ui/guide.css';
 
 const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const sheetQuery = window.matchMedia('(max-width: 820px) and (orientation: portrait)');
@@ -47,11 +49,13 @@ const state = {
 let view = null;
 let rideParts = null;
 let lastHud = 0;
+let guide = null;
 
 const music = installAmbientMusic(document.getElementById('atlas-menu'));
 const narrator = createNarrator(() => {
   updateListenButton();
   music.setDucked(narrator.speaking);
+  guide?.narratorChanged();
 });
 
 // ---- Routes ------------------------------------------------------------------
@@ -84,6 +88,7 @@ function describeRoute(route) {
 
 function navigate(route, { push = true, focusPanel = false } = {}) {
   narrator.stop();
+  guide?.close();
   const hash = routeToHash(route);
   if (push && hash !== routeToHash(state.route)) {
     window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
@@ -612,7 +617,7 @@ function start() {
   ui['tab-ride'].append(icon('orbit'), el('span', {}, 'Ride Earth'));
 
   const on = (id, action) => ui[id].addEventListener('click', action);
-  installAtlasMenu({ home: () => navigate({mode:'hero'}), encyclopedia: () => encyclopedia.open('planets'), compare: () => encyclopedia.open('compare'), places: openPlaces, about: openAbout });
+  installAtlasMenu({ home: () => navigate({mode:'hero'}), ask: () => guide.open(), encyclopedia: () => encyclopedia.open('planets'), compare: () => encyclopedia.open('compare'), places: openPlaces, about: openAbout });
   on('hero-ride', () => navigate({ mode: 'ride' }));
   on('hero-meet', () => navigate({ mode: 'place', id: 'earth' }));
   on('tab-solar', () => navigate({ mode: 'overview', region: 'solar' }));
@@ -636,6 +641,7 @@ function start() {
     render();
     ui.panel.scrollTop = scroll;
     ui.live.textContent = getLevel(state.level).name + ' reading mode';
+    guide.levelChanged();
   });
   for (const id of ['places-dialog', 'about-dialog']) {
     // A click on the dialog element itself is a click on the backdrop.
@@ -665,11 +671,29 @@ function start() {
   loadView();
 }
 
+const setLevel = (level) => {
+  ui.level.value = level;
+  ui.level.dispatchEvent(new Event('change'));
+};
 const encyclopedia = installEncyclopedia({
   getLevel: () => state.level,
-  setLevel: level => { ui.level.value = level; ui.level.dispatchEvent(new Event("change")); },
+  setLevel,
   visit: visitObject,
   visitStory: id => navigate({mode:'story',id,step:0},{focusPanel:true}),
+  ask: page => guide.open(page),
+});
+// Each opener returns the element showing that page, so the guide can scroll to the exact section.
+guide = installGuide({
+  articles: encyclopedia.articles,
+  categoryFor,
+  narrator,
+  getLevel: () => state.level,
+  setLevel: (level) => { setLevel(level); encyclopedia.readLocation(); }, // An article may be open underneath.
+  openArticle: (category, id) => { encyclopedia.open(category, id); return encyclopedia.body; },
+  openPlace: (id) => { encyclopedia.close(); navigate({ mode: 'place', id }, { focusPanel: true }); return ui.panel; },
+  openStory: (id, step) => { encyclopedia.close(); navigate({ mode: 'story', id, step }, { focusPanel: true }); return ui.panel; },
+  suspendView: () => view?.stop(),
+  resumeView: () => view?.start(),
 });
 for (const element of document.querySelectorAll('[data-encyclopedia]')) {
   element.addEventListener('click', () => encyclopedia.open(element.dataset.encyclopedia));

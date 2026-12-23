@@ -1,0 +1,78 @@
+/* Ask the Atlas: only the answers scroll. The question box stays put.
+   Doubled class names keep these ahead of styles.css whichever loads first. */
+.dialog.guide {
+  width: min(760px, calc(100vw - 24px - var(--safe-l) - var(--safe-r)));
+  height: min(820px, calc(100dvh - 24px - var(--safe-t) - var(--safe-b)));
+}
+.guide__tools { display: flex; align-items: center; gap: 8px; }
+.guide__tools select { min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 12px; background: #142340; color: var(--text); font-size: 0.9rem; }
+.guide__tools .button { min-height: 44px; padding: 0 14px; font-size: 0.9rem; }
+.dialog__body.guide__log { flex: 1; min-height: 0; padding-bottom: 18px; scrollbar-gutter: stable; }
+.guide__log:focus-visible { outline-offset: -4px; }
+.guide__intro { display: grid; gap: 10px; color: #d5e0f6; line-height: 1.5; }
+.guide__small { color: var(--muted); font-size: 0.86rem; line-height: 1.45; }
+
+.guide__turn { display: grid; gap: 12px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.guide__question { justify-self: end; max-width: 88%; padding: 10px 16px; border-radius: 18px 18px 4px; background: #1c3a63; font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
+.guide__message { font-weight: 650; line-height: 1.45; }
+.guide__passages { display: grid; gap: 12px; }
+.guide__passage { display: grid; gap: 8px; padding: 14px 16px; border-left: 4px solid var(--blue); border-radius: 6px 18px 18px 6px; background: rgba(120, 165, 240, 0.1); }
+.guide__passage blockquote { margin: 0; font-size: 1.05rem; line-height: 1.55; overflow-wrap: anywhere; }
+.guide__lead { color: var(--amber); font-size: 0.92rem; font-weight: 700; }
+.guide__number { color: var(--muted); font-size: 0.86rem; }
+.guide__tag { display: inline-block; margin-left: 8px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-size: 0.78rem; }
+.guide a { color: #a6dafe; }
+.guide__where a, .guide__related a, .guide__sources li a { display: inline-flex; align-items: center; min-height: 44px; }
+.guide__sources ul, .guide__related { display: grid; gap: 4px; }
+.guide__sources li, .guide__related li { display: grid; }
+.guide__sources small, .guide__related small { color: var(--muted); font-size: 0.8rem; }
+.guide__actions, .guide__chips, .guide__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.guide__actions:empty, .guide__summary:empty { display: none; }
+.guide__chips > p { flex-basis: 100%; }
+.guide__chip { font-size: 0.94rem; text-align: left; }
+.guide__link { min-height: 44px; color: #a6dafe; text-decoration: underline; }
+
+.guide__model progress { width: 100%; accent-color: var(--amber); }
+.guide__generated { display: grid; gap: 8px; width: 100%; padding: 14px 16px; border: 2px dashed var(--amber); border-radius: 18px; line-height: 1.55; }
+.guide__label b { color: var(--amber); }
+.guide__cite { min-width: 32px; min-height: 32px; color: #a6dafe; font-size: 0.86rem; }
+
+.guide__form { flex: none; display: grid; gap: 6px; padding: 10px 26px calc(12px + var(--safe-b)); border-top: 1px solid var(--line); }
+.guide__subject { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.guide__subject[hidden] { display: none; }
+.guide__subject .guide__chip { min-height: 44px; }
+.guide__row { display: flex; gap: 8px; }
+/* 16px or more stops phones zooming in when the box is tapped. */
+.guide__row input { flex: 1; min-width: 0; min-height: 48px; padding: 8px 14px; border: 1px solid #6c8db6; border-radius: 14px; background: #142340; color: var(--text); font-size: 1rem; }
+.guide__row input::placeholder { color: #a9bddc; }
+
+.button.atlas-library__ask { min-height: 44px; margin-left: auto; }
+
+/* Where a link from an answer landed. It goes when focus moves on. */
+.guide-target.guide-target:focus, .guide__passage.guide__passage:focus { outline: 3px solid var(--amber); outline-offset: 4px; }
+
+.guide[data-keyboard] {
+  position: fixed;
+  inset: var(--guide-top) auto auto 50%;
+  height: var(--guide-height);
+  max-height: none;
+  margin: 0;
+  transform: translateX(-50%);
+}
+.guide[data-keyboard] #guide-privacy, .guide[data-keyboard] .guide__subject { display: none; }
+.guide[data-keyboard] .guide__form { padding-bottom: 8px; }
+
+@media (max-width: 620px) {
+  .dialog.guide { border-radius: 19px; }
+  .guide .dialog__head { padding: 8px 11px 5px 13px; }
+  .guide .dialog__head h2 { font-size: 1.2rem; }
+  .guide__tools { gap: 5px; }
+  .guide__tools .button { padding: 0 10px; }
+  .dialog__body.guide__log { padding-inline: 13px; }
+  .guide__form { padding-inline: 13px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .guide .dialog__head { padding-block: 4px; }
+  .guide #guide-privacy { display: none; }
+  .guide__form { padding-block: 6px; }
+}
