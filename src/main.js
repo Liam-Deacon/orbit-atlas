@@ -8,6 +8,8 @@ import { getBody } from './data/bodies.js';
 import { SPEEDS, TAU, describeSpeed, lapProgress, rideStats, turnBlur } from './lib/orbits.js';
 import { $, el, icon, orb } from './ui/dom.js';
 import { createNarrator } from './ui/speech.js';
+import { installAmbientMusic } from './ui/ambient-music.js';
+import './ui/ambient-music.css';
 import { FlatView } from './ui/flat-view.js';
 import { missionFigure } from './ui/mission-photos.js';
 import { installEncyclopedia, categoryFor, explorerFigure } from './ui/encyclopedia-compact.js';
@@ -46,7 +48,11 @@ let view = null;
 let rideParts = null;
 let lastHud = 0;
 
-const narrator = createNarrator(() => updateListenButton());
+const music = installAmbientMusic(document.getElementById('atlas-menu'));
+const narrator = createNarrator(() => {
+  updateListenButton();
+  music.setDucked(narrator.speaking);
+});
 
 // ---- Routes ------------------------------------------------------------------
 

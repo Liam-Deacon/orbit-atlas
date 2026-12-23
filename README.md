@@ -168,3 +168,14 @@ the browser requests reduced motion.
 - Select **Moons**, **Composition**, **Points of interest**, or **Interesting facts** in an object's panel. Moon lists identify their source and scope; the atlas models only a subset in 3D. The planet interiors are explanatory models, not direct photographs. Each fact deck differentiates observed images from original illustrations.
 - **Star Types** compares spectral temperatures and evolutionary types. The illustrated Hertzsprung–Russell diagram is qualitative. Objects that have no distinct 3D scene open as encyclopedia articles, not a jump to an unrelated simulated coordinate.
 - **Dwarf Worlds** separates the five conventionally recognised dwarf planets from candidates. Sedna's scene uses a representative eccentric and strongly compressed orbit, not current coordinates or observed surface detail.
+
+## Space music
+
+Open **Atlas** and turn on **Space music** for a slow, quiet background of soft chords, a sparse tune and high shimmer. It is an original soundscape, synthesized on the device with Web Audio. There are no recordings, samples or downloads.
+
+- It is off on every visit and starts only from that switch. The volume slider appears while it is on. Neither choice is saved.
+- It goes quiet while the tab is hidden and carries on when you return, but only if you left it on. If a phone interrupts it, for a call perhaps, the switch says Paused. It carries on when the phone allows, or when you press the switch.
+- It drops to about a fifth of its level while **Listen** is reading aloud.
+- The switch is hidden in browsers without Web Audio.
+
+`src/lib/ambient-score.js` chooses the notes. It is seeded, so the piece is the same every time, and each pass over its eight chords varies. `src/ui/ambient-music.js` builds the sound, the playback rules and the menu switch. The tests render that same graph through a small Web Audio stand-in (`tests/helpers/offline-audio.js`) to check level, clicks and silence. They cannot judge how it sounds, so listen to it in a browser, on a phone too, after changing it.

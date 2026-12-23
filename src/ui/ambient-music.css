@@ -1,0 +1,19 @@
+/* The music switch at the end of the Atlas menu. The slider appears only while music is on. */
+.music { display: grid; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
+.atlas-shell__menu .music__switch { grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; }
+.music__switch b, .music__switch span { grid-column: 1; }
+.music__lamp {
+  grid-area: 1 / 2 / span 2;
+  min-width: 42px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--muted);
+  font-size: 0.79rem;
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+}
+.music__switch[aria-checked="true"] .music__lamp { border-color: transparent; background: var(--amber); color: #1d1202; }
+.music__volume { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 9px; color: var(--muted); font-size: 0.79rem; }
+.music__volume input { flex: 1; min-width: 0; height: 44px; accent-color: var(--amber); cursor: pointer; }
