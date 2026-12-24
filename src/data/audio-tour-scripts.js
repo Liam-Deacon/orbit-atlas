@@ -2,6 +2,8 @@ import { ROCKY_WORLD_TOURS } from './audio-tour-rocky-worlds.js';
 import { TRITON_TOURS } from './audio-tour-triton.js';
 import { VENUS_TOURS } from './audio-tour-venus.js';
 import { INNER_WORLD_TOURS } from './audio-tour-inner-worlds.js';
+import { MAJOR_MOON_TOURS } from './audio-tour-major-moons.js';
+import { GIANT_WORLD_TOURS } from './audio-tour-giant-worlds.js';
 
 // Written for listening rather than reading the cards aloud. Each chapter has
 // explicit source receipts. A complete script overrides the sourced fallback.
@@ -16,8 +18,10 @@ const observe = nasa('viewing-tips', 'NASA: Moon viewing tips');
 const ch = (title, sources, text) => ({ title, sources, text: text.trim().replace(/\s+/g,' ') });
 
 export const AUDIO_TOUR_SCRIPTS = {
+  ...MAJOR_MOON_TOURS,
   ...INNER_WORLD_TOURS,
   ...ROCKY_WORLD_TOURS,
+  ...GIANT_WORLD_TOURS,
   venus: VENUS_TOURS,
   triton: TRITON_TOURS,
   moon: {

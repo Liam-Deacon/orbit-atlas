@@ -2,6 +2,7 @@
 // Never pad short entries or silently read Science-only material to younger listeners.
 import { CATALOG, contentFor } from './catalog.js';
 import { AUDIO_TOUR_SCRIPTS } from './audio-tour-scripts.js';
+import { TOPIC_TOURS } from './audio-tour-topics.js';
 import { buildGuideContent } from './guide-index.js';
 
 const levels = ['little', 'junior', 'teen', 'science'];
@@ -17,7 +18,8 @@ const chapterNames = {
   composition: 'Inside this world', safety: 'Close encounters',
 };
 let material;
-export const wordCount = (s) => (String(s).trim().match(/\S+/g) ?? []).length;
+import { wordCount } from './audio-tour-utils.js';
+export { wordCount } from './audio-tour-utils.js';
 const punctuate = (s) => /[.!?…]$/.test(s.trim()) ? s.trim() : s.trim() + '.';
 const canonical = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
@@ -83,4 +85,15 @@ export function tourCoverage() {
     const { id, estimatedSeconds, words, authored } = audioTour(entry, level);
     return { id, estimatedSeconds, words, authored };
   }));
+}
+
+/** A distinct journey from an object tour; absent age tiers are not substituted. */
+export function topicAudioTour(topic, level) {
+  const item = TOPIC_TOURS[topic];
+  const authored = item?.scripts[level];
+  if (!authored) return null;
+  const profile = profiles[level];
+  const chapters = authored.map(c=>({...c,words:wordCount(c.text)}));
+  const words = chapters.reduce((n,c)=>n+c.words,0);
+  return {id:'topic-'+topic+':'+level,name:item.name,level,profile,chapters,words,authored:true,estimatedSeconds:Math.round(words*60/profile.wordsPerMinute)};
 }

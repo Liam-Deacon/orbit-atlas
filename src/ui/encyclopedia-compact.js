@@ -33,7 +33,7 @@ import { SMALL_BODY_SETS, isSmallBody } from '../data/small-bodies.js';
 import { JOURNEYS } from '../data/journeys.js';
 import { articleRow, journeyRows } from '../lib/place-index.js';
 import { smallBodiesIntro, smallBodyNotes } from './small-bodies.js';
-import { ORIGINS_SEARCH } from '../data/origins.js';
+import { ORIGINS_SEARCH, NEW_ORIGINS_EVIDENCE } from '../data/origins.js';
 import { EXOTIC_NEBULA_SCENES } from '../art/origins-scenes.js';
 import { chapterButton, renderNebulae, renderOrigins, renderSystems, systemExhibit } from './origins.js';
 import './origins.css';
@@ -77,7 +77,7 @@ export function explorerFigure(entry) {
 }
 
 /** `voice` is the Listen button's handoff. `hush` silences every voice, and runs whenever the page changes. */
-export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, visitLapse, ask, voice = null, hush = () => voice?.stop(), showPoint = null }) {
+export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, visitLapse, ask, voice = null, hush = () => voice?.stop(), showPoint = null, topicVoice = null, topicAudioTour = null }) {
   const dialog=el('dialog',{class:'dialog atlas-library','aria-labelledby':'atlas-library-title'});
   const heading=el('h2',{id:'atlas-library-title'},'Orbit Encyclopedia');
   const body=el('div',{class:'dialog__body'});
@@ -89,10 +89,12 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
   document.body.append(dialog);
   let originKey='';
   const path = () => /^#encyclopedia(?:\/([^/?#]+))?(?:\/([^/?#]+))?$/.exec(location.hash);
-  function dismiss() { history.replaceState(null,'',location.pathname+location.search+oldHash); dialog.close(); }
+  function dismiss() { hush(); topicVoice?.show(null); history.replaceState(null,'',location.pathname+location.search+oldHash); dialog.close(); }
   dialog.addEventListener('cancel', (ev)=>{ev.preventDefault();dismiss();});
   dialog.addEventListener('close',()=>{
-    hush();
+    // Both explicit dismissal and hash navigation cleaned up synchronously.
+    // An obsolete close event must not silence a newly opened dialog or another player.
+    if(dialog.open)return;
     if(originFocus?.isConnected)originFocus.focus();
     // Changing the reading age in here redraws the panel. If that left focus nowhere, find the same button again.
     else if(originKey&&document.activeElement===document.body)document.querySelector(`.panel [data-key="${originKey}"]`)?.focus();
@@ -108,7 +110,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
     // The button that led here is gone after a redraw. Start keyboard readers at the new page's title.
     if(!dialog.contains(document.activeElement)){const title=body.querySelector('h3');title?.setAttribute('tabindex','-1');title?.focus({preventScroll:true});}
   }
-  const readLocation=()=>{const m=path();if(m)open(m[1]||'planets',m[2]||'');else if(dialog.open)dialog.close();};
+  const readLocation=()=>{const m=path();if(m)open(m[1]||'planets',m[2]||'');else if(dialog.open){hush();topicVoice?.show(null);dialog.close();}};
   window.addEventListener('popstate',readLocation);
   window.addEventListener('hashchange',readLocation);
   const button=(t,fn,p={})=>el('button',{type:'button',class:'button',onclick:fn,...p},t);
@@ -116,6 +118,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
     if(!tabs.some(([t])=>t===category))category='planets';
     page={category,id};
     hush();
+    topicVoice?.show(null);
     const nav=el('nav',{class:'atlas-library__nav','aria-label':'Encyclopedia sections'},tabs.map(([key,title])=>button(title,()=>open(key),{'aria-current':category===key?'page':null})));
     const age=el('select',{'aria-label':'Encyclopedia reading age',onchange:(event)=>{
       const scroll=body.scrollTop; setLevel(event.target.value); render(category,id); body.scrollTop=scroll; body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();
@@ -123,6 +126,12 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
     const content=el('section');
     body.replaceChildren(nav,el('label',{class:'atlas-library__age'},'Reading mode ',age),content);
     body.scrollTop=0;
+    const tourKey = category==='small-bodies' && (!id || articles[id]?.group==='comet') ? 'comets' : category;
+    const topic = topicAudioTour?.(tourKey,getLevel());
+    if(topic && topicVoice){
+      topicVoice.show(topic);
+      content.before(el('div',{class:'topic-audio-tour'},el('div',{class:'topic-audio-tour__head'},el('strong',{},'Listen: '+topic.name),topicVoice.trigger),topicVoice.controls));
+    }
     if(category==='compare'){renderCompare(content,{id,level:getLevel(),open});return;}
     if(category==='puzzles'){renderPuzzles(content,{id,level:getLevel(),open});return;}
     if(category==='terrain'){renderTerrain(content,{id,open});return;}
@@ -187,6 +196,10 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
           el('div',{class:'type-spectrum__row'},[...'OBAFGKM'].map((letter,i)=>el('span',{style:'--star-tint:'+palette[i]},letter))),
           el('figcaption',{},'Hotter → cooler · spectral types, not life stages · colours are illustrative.')),
         starLifeFigure(),
+        el('aside',{class:'science-note','aria-label':'Listen to a stellar nursery'},
+          el('h4',{},'Listen to a star nursery'),
+          el('p',{},'Can you hear the high twinkles? In the Orion Nebula Composite, they mark X-ray point sources. Scientists translated telescope measurements into sound; this is not a recording of sound travelling through space.'),
+          el('a',{href:NEW_ORIGINS_EVIDENCE.orion.url,target:'_blank',rel:'noopener noreferrer'},NEW_ORIGINS_EVIDENCE.orion.title)),
         ...[...new Set(starTypes.map(item=>item.category))].map(group=>el('section',{},
           el('h4',{},group),el('div',{class:'type-cards'},starTypes.filter(item=>item.category===group).map(item=>
             el('button',{type:'button',onclick:()=>open('star-types',item.id)},el('strong',{},item.name),el('span',{},item.summary)))))));

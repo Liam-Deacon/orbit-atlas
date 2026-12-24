@@ -49,3 +49,8 @@
 .audio-tour select { width:100%; min-height:44px; background:var(--navy); color:inherit; border:1px solid var(--line); border-radius:9px; padding: 6px; }
 .audio-tour__controls { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px; }
 .audio-tour__controls button { min-height:44px; padding: 0 5px; justify-content:center; }
+
+.topic-audio-tour__head { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:8px 12px; }
+.topic-audio-tour__head button { min-width:44px; min-height:44px; }
+
+.topic-audio-tour:has(.audio-tour__trigger[hidden]) { display: none; }

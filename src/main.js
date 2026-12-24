@@ -24,8 +24,9 @@ import { createGuideResearch } from './lib/guide-research.js';
 import { installGuide } from './ui/guide.js';
 import { createGuideVoice } from './ui/guide-voice.js';
 import { createGuideListening } from './ui/guide-listen.js';
+import { createLocalAsr } from './ui/guide-local-asr.js';
 import { createAudioTour } from './ui/audio-tour.js';
-import { audioTour } from './data/audio-tours.js';
+import { loadObjectTour, describeTopicTour } from './data/audio-tour-loader.js';
 import { createObjectVoice, describeObject } from './ui/guide-object-voice.js';
 import './ui/guide.css';
 import './ui/guide-extras.css';
@@ -75,20 +76,26 @@ const guideVoice = createGuideVoice();
 const chooseVoice = () => guide.chooseVoice();
 const objectVoice = createObjectVoice(guideVoice, { onNeedsChoice: chooseVoice });
 const tourVoice = createAudioTour(guideVoice, { onNeedsChoice: chooseVoice });
+const topicVoice = createAudioTour(guideVoice, { onNeedsChoice: chooseVoice });
 const voice = createVoiceHandoff(narratorFrom(guideVoice, { onNeedsChoice: chooseVoice }));
 // The microphone. It is only ever started by its own button in the guide.
 const listening = createGuideListening({ voice: guideVoice });
-const duckMusic = () => music.setDucked(guideVoice.state.speaking || listening.state.active);
+const localAsr = createLocalAsr({ voice: guideVoice, onStart: () => { listening.cancel(); tourVoice.cancelPending(); topicVoice.cancelPending(); } });
+const duckMusic = () => music.setDucked(guideVoice.state.speaking || listening.state.active || localAsr.state.active);
 guideVoice.watch(() => {
   duckMusic();
   voice.sync();
 });
-listening.watch(duckMusic);
+listening.watch(state => { if(state.active) localAsr.cancelTurn(); duckMusic(); });
+localAsr.watch(duckMusic);
 
 /** Stops reading aloud and turns the microphone off. Runs on every move to somewhere else. */
 function hush() {
+  tourVoice.cancelPending();
+  topicVoice.cancelPending();
   guideVoice.stop();
   listening.cancel();
+  if(localAsr.state.phase!=='unloaded') localAsr.unload();
 }
 
 // Pins on the globe and their panel. The hooks are listed in docs/points-and-life.md.
@@ -357,7 +364,7 @@ function placePanel(entry) {
   const facts = content.facts.filter((fact) => explorerStatFilter(entry, fact) && keepPlainFact(entry, fact.label, state.level));
 
   const tourLevel = state.level;
-  tourVoice.show({ id: entry.id + ":" + tourLevel, name: entry.name, load: () => audioTour(entry, tourLevel) });
+  tourVoice.show({ id: entry.id + ":" + tourLevel, name: entry.name, load: isCurrent => loadObjectTour(entry, tourLevel, isCurrent) });
   return [
     panelHead({ kicker: entry.kind, title: entry.name, item: entry, audio: tourVoice.trigger }),
     tourVoice.controls,
@@ -828,20 +835,21 @@ const setLevel = (level) => {
   ui.level.dispatchEvent(new Event('change'));
 };
 const encyclopedia = installEncyclopedia({
-  getLevel: () => state.level,
+  // The encyclopedia's history listener can precede the controller's. The URL is authoritative.
+  getLevel: levelFromLocation,
   setLevel,
   visit: visitObject,
   visitStory: id => navigate({mode:'story',id,step:0},{focusPanel:true}),
   visitLapse: chapter => openLapse('earth', stepForChapter(chapter)),
   ask: page => guide.open(page),
-  voice, hush, showPoint,
+  voice, hush, showPoint, topicVoice, topicAudioTour: describeTopicTour,
 });
 // Each opener returns the element showing that page, so the guide can scroll to the exact section.
 guide = installGuide({
   articles: encyclopedia.articles,
   categoryFor,
   voice: guideVoice,
-  listening,
+  listening, localAsr,
   research: createGuideResearch({ fetch: window.fetch }), // Sends nothing until a person asks it to.
   getLevel: () => state.level,
   setLevel: (level) => { setLevel(level); encyclopedia.readLocation(); }, // An article may be open underneath.

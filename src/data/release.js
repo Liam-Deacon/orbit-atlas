@@ -3,12 +3,13 @@ export const BUILD = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'local';
 
 // Update these alongside package.json for each approved public release.
 export const RELEASE = Object.freeze({
-  version: '1.2.0', date: '2026-12-23', name: 'Voices of the Cosmos',
+  version: '1.3.0', date: '2026-12-24', name: 'Cosmic Conversations',
   changes: Object.freeze([
     'Open an audio tour beside a destination title. Pause, skip and replay chapters, with estimated progress and source links.',
-    'Discover fourteen extended narrations for seven worlds in the youngest and Science reading modes. Other destinations have shorter sourced highlights.',
+    'Discover 38 extended destination narrations, including all four age settings for the giant planets and Little and Science tours of Io, Europa, Ganymede and Titan. Other combinations have sourced highlights.',
+    'Listen to 12 extended Big Bang, comet and stellar evolution journeys across all four reading modes; narration downloads only when requested.',
     'Start or pause the soundtrack from the header. Music quietens while the guide speaks or listens.',
-    'Try optional spoken questions and automatic read-aloud answers with supported on-device speech recognition. Tap for each question; typed questions are always available.',
+    'Try the experimental, optional English local microphone (approximately 71 MB, separately downloaded). Each tap records up to 15 seconds on device, with editable transcripts and optional read-back. Mobile microphone performance is not yet verified; typed questions are always available.',
     'Compare planetary days, years, sizes and temperatures, with explanations and ranked tables.',
     'Explore the early universe, star nurseries and unusual planetary systems through illustrated journeys.',
     'Play three 3D time-lapses: how the Solar System formed, and Earth and the Moon through time.',

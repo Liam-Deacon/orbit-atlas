@@ -368,6 +368,12 @@ test('the top music button and chaptered object audio share the existing engines
   assert.ok(tour);
   press(tour);
   assert.equal($('#panel').querySelector('.audio-tour').hidden,false);
+  for(let attempt=0; tour.getAttribute('aria-busy')==='true' && attempt<100; attempt++) await settle();
+  assert.equal(tour.getAttribute('aria-busy'),'false');
+  if(!page.speech.now) {
+    assert.equal(musicLevel(),1,'loading does not start speech');
+    press(buttonNamed('Play', $('#panel').querySelector('.audio-tour')));
+  }
   assert.ok(page.speech.now);
   assert.equal(musicLevel(),0.22);
   press(buttonNamed('Pause', $('#panel').querySelector('.audio-tour')));

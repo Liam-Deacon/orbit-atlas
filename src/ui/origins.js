@@ -4,7 +4,7 @@
 import { el, icon } from './dom.js';
 import { readingTier } from '../data/catalog.js';
 import { EVIDENCE } from '../data/stories.js';
-import { ORIGINS_CHAPTERS, ORIGINS_INTRO, CHAPTER_FOR, getChapter } from '../data/origins.js';
+import { ORIGINS_CHAPTERS, ORIGINS_INTRO, CHAPTER_FOR, getChapter, NEW_ORIGINS_EVIDENCE } from '../data/origins.js';
 import { EXOTIC_SOURCES, KNOWN_WORLDS, NEBULAE_INTRO, NEBULA_TYPES, SYSTEMS_INTRO, SYSTEM_NOTES, SYSTEM_THEMES, systemEntries } from '../data/exotic-catalog.js';
 import { LAB_GALAXIES, RULERS, cosmicYearText, expansionFrame, rulerPosition, sizeStrip, systemFrame } from '../lib/cosmos.js';
 import { ORIGINS_SCENES, EXOTIC_NEBULA_SCENES, SIZE_VIEW, expansionScene, sizeScene, systemScene } from '../art/origins-scenes.js';
@@ -157,6 +157,17 @@ function renderChapter(parent, chapter, level, go, open) {
     el('p', {}, chapter[readingTier(level)]),
     chapter.id === 'expansion' && expansionLab(level),
     evidencePill(chapter.evidence),
+    chapter.id === 'first-stars' && el('aside', { class: 'observe-card', 'aria-label': 'New evidence about early stars' },
+      el('h4', {}, 'Discovery: Webb looks back to the first stars'),
+      el('p', { class: 'observe-caption' }, '18 December 2026'),
+      el('p', {}, little
+        ? 'Can a telescope look back in time? Webb caught very old light from a little galaxy called Hebe. Its light carries clues that some of the earliest kinds of stars may have been shining there.'
+        : 'We see Hebe as it was roughly 440 million years after the Big Bang. Its spectrum contains hydrogen and helium emission, but no detected lines from heavier elements. This is strong evidence for Population III stars, not a resolved photograph of the very first individual star. The age refers to the light we observe, not the date the first star was born.'),
+      links([
+        NEW_ORIGINS_EVIDENCE.hebe,
+        ...(!little ? [NEW_ORIGINS_EVIDENCE.spectrum] : []),
+        ...(level === 'science' || level === 'teen' ? [NEW_ORIGINS_EVIDENCE.paper] : []),
+      ])),
     little ? el('details', { class: 'grownups' }, el('summary', {}, 'How do scientists know?'), compare) : compare,
     level === 'science' && el('aside', { class: 'science-note' }, el('h4', {}, 'Evidence and interpretation'), el('p', {}, chapter.science), el('h4', {}, 'Sources'), links(chapter.sources)),
     steps(),

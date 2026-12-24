@@ -9,6 +9,7 @@ import { MAX_QUESTION, answerQuestion, contextFor, createGuide, nextQuestions, s
 import { describeResearch } from '../lib/guide-research.js';
 import { el, icon } from './dom.js';
 import { createTalkControls } from './guide-listen.js';
+import { createLocalAsrControls } from './guide-local-asr.js';
 import { createResearchPanel } from './guide-research-panel.js';
 import { createListenButton, createVoiceControls } from './guide-voice.js';
 
@@ -83,7 +84,7 @@ const external = ({ title, url }) => el('a', { href: url, target: '_blank', rel:
  */
 export function installGuide({
   getLevel, setLevel, openArticle, openPlace, openStory, articles, categoryFor, collectors,
-  narrator = null, voice = null, listening = null, research = null, suspendView = () => {}, resumeView = () => {}, model = null,
+  narrator = null, voice = null, listening = null, localAsr = null, research = null, suspendView = () => {}, resumeView = () => {}, model = null,
   loadModel = async () => (await import('../lib/guide-model.js')).createOnDeviceModel(),
 }) {
   let guide = null;
@@ -119,7 +120,7 @@ export function installGuide({
 
   // Outside search and the reading voice stay folded away until someone wants them.
   // A search can finish late, so its result is not read out over someone who is speaking.
-  const readResult = (result) => { if (!listening?.state.active) voice?.readReply(describeResearch(result)); };
+  const readResult = (result) => { if (!listening?.state.active && !localAsr?.state.active) voice?.readReply(describeResearch(result)); };
   const panel = research && createResearchPanel({ research, getLevel, onAutomatic: drawPrivacy, onResult: readResult });
   const outside = panel && el('details', { class: 'grownups guide__outside' }, el('summary', {}, 'Search outside the atlas (optional)'), panel.element);
   const voiceControls = voice && createVoiceControls(voice);
@@ -135,8 +136,9 @@ export function installGuide({
   const receiveWords = (words) => {
     if (!spokenTurn?.checked || !dialog.open || !clean(words)) return;
     if (!voice.state.available || voice.state.needsChoice) { chooseVoice(); return; }
+    const question=input.value.trim()||words;
     input.value = '';
-    ask(words, { voiceTurn:true });
+    ask(question, { voiceTurn:true });
   };
   // Folding this away turns the microphone off, so it is never on without its sign and Stop button.
   const talkFold = listening?.state.supported && el('details', { class: 'grownups guide__talk', ontoggle: () => { if (!talkFold.open) listening.cancel(); } },
@@ -144,10 +146,27 @@ export function installGuide({
   // Many phone/tablet browsers cannot certify that Web Speech recognition is local.
   // Do not fall back silently to a network recognition service. Device keyboard
   // dictation is controlled by the OS, not Atlas; explain that distinction.
-  const talkUnavailable = listening && !listening.state.supported && el('details', {class:'grownups guide__talk'},
+  const talkUnavailable = listening && !listening.state.supported && !localAsr?.state.supported && el('details', {class:'grownups guide__talk'},
     el('summary',{},'Ask by voice (optional)'),
     el('p',{class:'guide-talk__privacy'},'Private in-app listening is unavailable on this browser. You can still type a question and hear the answer. Your keyboard may offer dictation, subject to your device’s privacy settings.'));
-  const log = el('div', { class: 'dialog__body guide__log', role: 'region', 'aria-label': 'Conversation', tabindex: '0' }, intro, answers, outside, voiceFold, talkFold, talkUnavailable);
+  const busyViews=new Set();
+  function setViewBusy(owner,on){
+    const before=busyViews.size;
+    if(on)busyViews.add(owner);else busyViews.delete(owner);
+    if(!before&&busyViews.size)suspendView();
+    else if(before&&!busyViews.size)resumeView();
+  }
+  localAsr?.watch(st=>setViewBusy('mic',st.phase==='loading'||st.phase==='processing'));
+  const localAutomatic = localAsr?.state.supported && voice && el('input',{type:'checkbox',autocomplete:'off'});
+  const localFold = localAsr?.state.supported && el('details',{class:'grownups guide__talk guide__local-asr',ontoggle:()=>{if(!localFold.open&&localAsr.state.phase!=='unloaded')localAsr.unload();}},
+    el('summary',{},'Experimental local microphone (optional)'),
+    localAutomatic && el('label',{class:'guide-talk__privacy'},localAutomatic,' Ask and read an answer automatically (one recording per turn)'),
+    createLocalAsrControls(localAsr,{field:input,automatic:()=>Boolean(localAutomatic?.checked),onWords:words=>{
+      if(!dialog.open||!clean(words))return;
+      if(!voice.state.available||voice.state.needsChoice){chooseVoice();return}
+      input.value='';ask(words,{voiceTurn:true});
+    }}));
+  const log = el('div', { class: 'dialog__body guide__log', role: 'region', 'aria-label': 'Conversation', tabindex: '0' }, intro, answers, outside, voiceFold, talkFold, talkUnavailable, localFold);
 
   /** Says what leaves the device, and changes as soon as that does. */
   function drawPrivacy() {
@@ -345,6 +364,7 @@ export function installGuide({
 
   function reset() {
     stopWork();
+    if(localAsr?.state.phase && localAsr.state.phase!=='unloaded') localAsr.unload();
     turns.forEach(drop);
     turns = [];
     context = null;
@@ -498,7 +518,7 @@ export function installGuide({
     say('Writing a summary on this device.');
     let ai;
     // The model and the 3D scene would compete for the same chip and memory.
-    suspendView();
+    setViewBusy('summary',true);
     try {
       const result = await model.answer({
         question: answer.followsFrom ? `${answer.question} (about ${answer.followsFrom})` : answer.question,
@@ -509,7 +529,7 @@ export function installGuide({
       ai = { state: 'failed', message: `${FAILED[error.code] ?? 'The browser’s model could not do that.'} The quotes above are the answer.` };
       if (error.code === 'not-ready') model.check().then(setModel);
     } finally {
-      resumeView();
+      setViewBusy('summary',false);
       if (job === mine) job = null;
     }
     // The answer may have been cleared or redrawn for another reading mode meanwhile.
@@ -524,6 +544,7 @@ export function installGuide({
     job?.abort();
     panel?.cancel();
     listening?.cancel();
+    localAsr?.cancelTurn();
     voice?.stop();
     if (speaking) narrator.stop();
   }
@@ -564,12 +585,17 @@ export function installGuide({
   }
 
   function close() {
-    if (dialog.open) dialog.close();
+    if (!dialog.open) return;
+    stopWork();
+    if (localAsr?.state.phase && localAsr.state.phase!=='unloaded') localAsr.unload();
+    if (spokenTurn) spokenTurn.checked = false;
+    if (localAutomatic) localAutomatic.checked = false;
+    dialog.close();
   }
 
+  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.addEventListener('close', () => {
-    if (spokenTurn) spokenTurn.checked = false;
-    stopWork();
+    if(dialog.open)return;
     viewport?.removeEventListener('resize', fit);
     viewport?.removeEventListener('scroll', fit);
     dialog.removeAttribute('data-keyboard');

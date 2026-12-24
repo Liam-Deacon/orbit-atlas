@@ -187,3 +187,11 @@ export const ORIGINS_SEARCH = [
     reionization: ['reionisation', 'epoch of reionization'], 'milky-way': ['chemical elements', 'galaxy formation'], 'solar-nebula': ['solar system formation', 'solar nebula'], planets: ['planet formation', 'accretion', 'differentiation'],
   })[id] })),
 ].map((entry) => ({ ...entry, kind: entry.id ? 'Cosmic Origins chapter' : 'Journey in 10 chapters', region: 'learn', category: 'origins', groupName: 'Cosmic Origins' }));
+
+// Optional external sources, loaded only when the reader explicitly follows a link.
+export const NEW_ORIGINS_EVIDENCE = {
+  hebe: { title: 'NASA Webb: Evidence for early stars', url: 'https://science.nasa.gov/missions/webb/evidence-stacks-up-nasas-webb-details-some-of-first-stars-to-form/' },
+  spectrum: { title: 'NASA: Labelled spectrum of Hebe', url: 'https://science.nasa.gov/asset/webb/identifying-massive-pristine-stars-in-hebe-nirspec-ifu-spectrum/' },
+  paper: { title: 'Observational paper (MNRAS)', url: 'https://academic.oup.com/mnras/advance-article/doi/10.1093/mnras/stag2336/9186094' },
+  orion: { title: 'Hear Orion at NASA Chandra · 36 sec', url: 'https://chandra.si.edu/photo/2026/sonify12/animations.html' }
+};

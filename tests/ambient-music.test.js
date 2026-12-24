@@ -431,9 +431,10 @@ test('the app connects the music to the menu and to reading aloud, and nothing s
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /installAmbientMusic\(document\.getElementById\('atlas-menu'\)\)/);
   // Every Listen button shares one voice. The music also drops while the microphone is on.
-  assert.match(main, /const duckMusic = \(\) => music\.setDucked\(guideVoice\.state\.speaking \|\| listening\.state\.active\);/);
+  assert.match(main, /const duckMusic = \(\) => music\.setDucked\(guideVoice\.state\.speaking \|\| listening\.state\.active \|\| localAsr\.state\.active\);/);
   assert.match(main, /guideVoice\.watch\(\(\) => \{[^}]*duckMusic\(\);/);
-  assert.match(main, /listening\.watch\(duckMusic\)/);
+  assert.match(main, /listening\.watch\(state => \{[^}]*duckMusic\(\);/);
+  assert.match(main, /localAsr\.watch\(duckMusic\)/);
   assert.doesNotMatch(main, /createNarrator/, 'a second voice would not be ducked');
   assert.doesNotMatch(main, /music\.(start|toggle|play)/);
 });

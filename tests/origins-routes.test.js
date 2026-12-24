@@ -8,7 +8,7 @@ import { installFakeDom, stubBundler } from './helpers/origins-fake-dom.js';
 import { CATALOG } from '../src/data/catalog.js';
 import { EARTH_STAGES } from '../src/data/encyclopedia/earth.js';
 import { OTHER_LABS } from '../src/data/encyclopedia/science-labs.js';
-import { CHAPTER_FOR, ORIGINS_CHAPTERS } from '../src/data/origins.js';
+import { CHAPTER_FOR, ORIGINS_CHAPTERS, NEW_ORIGINS_EVIDENCE } from '../src/data/origins.js';
 import { KNOWN_WORLDS, NEBULA_TYPES, nebulaEntries, systemEntries } from '../src/data/exotic-catalog.js';
 
 const ready = stubBundler();
@@ -223,5 +223,20 @@ test('every earlier article still opens in its own section', options, () => {
   for (const category of ['earth-history', 'stars', 'star-types', 'galaxies', 'dwarf-worlds', 'more', 'images']) {
     show(category);
     assert.ok(heading(), category);
+  }
+});
+
+test('new early-star sources and sonification are optional external links', options, () => {
+  for (const mode of ['little','junior','teen','science']) {
+    show('origins','first-stars',mode);
+    const card=body().querySelector('[aria-label="New evidence about early stars"]');
+    const expected=[NEW_ORIGINS_EVIDENCE.hebe.url];
+    if(mode!=='little')expected.push(NEW_ORIGINS_EVIDENCE.spectrum.url);
+    if(mode==='teen'||mode==='science')expected.push(NEW_ORIGINS_EVIDENCE.paper.url);
+    assert.deepEqual(card.querySelectorAll('a').map(a=>a.getAttribute('href')),expected);
+    show('star-types','',mode);
+    const sound=body().querySelector('[aria-label="Listen to a stellar nursery"]');
+    assert.equal(sound.querySelector('a').getAttribute('href'),NEW_ORIGINS_EVIDENCE.orion.url);
+    assert.equal(sound.querySelectorAll('audio').length,0);
   }
 });

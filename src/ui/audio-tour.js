@@ -1,18 +1,43 @@
 import { el, icon } from './dom.js';
 import { speechParts, GENTLE } from './guide-voice.js';
-import { wordCount } from '../data/audio-tours.js';
+import { wordCount } from '../data/audio-tour-utils.js';
 
 const clock = (seconds) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 
 export function createAudioTour(voice, { onNeedsChoice = () => {} } = {}) {
-  let tour = null, position = 0, chapter = 0, offsets = [], total = 0, opened = false, elapsedWords = [0], shownSources = null;
+  let tour = null, position = 0, chapter = 0, offsets = [], total = 0, opened = false, elapsedWords = [0], shownSources = null, loading = false, loadError = '', generation = 0;
   const owner = () => tour ? 'tour:' + tour.id : null;
   const playing = () => Boolean(tour) && voice.state.owner === owner();
   const trigger = el('button', { type: 'button', class: 'round round--small audio-tour__trigger', 'aria-label': 'Audio tour', 'aria-expanded': 'false', dataset: { key: 'audio-tour' }, onclick: () => {
+    if (loading) { cancelPending(); return; }
     if (!tour?.chapters) {
       if (!tour?.load) return;
-      tour = tour.load();
-      prepare();
+      const id = tour.id;
+      const ticket = ++generation;
+      loadError = '';
+      try {
+        const result = tour.load(() => ticket === generation && id === tour?.id);
+        if (typeof result?.then === 'function') {
+          loading = true; opened = true; draw();
+          const panel = trigger.closest?.('.panel');
+          if (panel) panel.scrollTop = 0;
+          // A network request may outlive a browser's user activation window.
+          // Wait for a fresh, explicit Play tap rather than speaking late.
+          result.then(nextTour => {
+            if (ticket !== generation || id !== tour?.id) return;
+            if (!nextTour?.chapters?.length) throw Error('Tour unavailable');
+            loading = false; tour = nextTour; prepare(); draw();
+          }).catch(() => {
+            if (ticket !== generation || id !== tour?.id) return;
+            loading = false; loadError = 'Could not load this tour. Tap the title button to retry; if it still fails, refresh the page.'; draw();
+          });
+          return;
+        }
+        if (!result?.chapters?.length) throw Error('Tour unavailable');
+        tour = result; opened = false; prepare();
+      } catch {
+        opened = true; loadError = 'Could not load this tour. Tap the title button to retry; if it still fails, refresh the page.'; draw(); return;
+      }
     }
     opened = !opened;
     if (opened && !playing()) play(position === total ? 0 : position);
@@ -37,7 +62,7 @@ export function createAudioTour(voice, { onNeedsChoice = () => {} } = {}) {
   const controls = el('div', { class: 'audio-tour', hidden: true }, label, progress, time, select,
     el('div',{class:'audio-tour__controls'},prev,replay,toggle,next), references, notice);
   function play(part) {
-    if (!tour || part == null) return;
+    if (!tour?.chapters || loading || part == null) return;
     opened = true;
     if (voice.state.needsChoice) { onNeedsChoice(); return; }
     if (!voice.speakTour(tour.chapters, { owner: owner(), fromPart: part, profile: tour.profile })) return;
@@ -47,8 +72,14 @@ export function createAudioTour(voice, { onNeedsChoice = () => {} } = {}) {
     trigger.hidden = !tour || !voice.state.available;
     trigger.setAttribute('aria-expanded', String(opened));
     trigger.setAttribute('aria-label', tour ? 'Audio tour of ' + tour.name : 'Audio tour');
-    controls.hidden = !opened || !tour?.chapters || !voice.state.available;
-    if (!tour?.chapters) return;
+    trigger.setAttribute('aria-busy', String(loading));
+    controls.hidden = !opened || !voice.state.available;
+    const ready = Boolean(tour?.chapters);
+    for (const node of [progress, time, select, prev, replay, toggle, next, references, notice]) node.hidden = !ready;
+    if (!ready) {
+      label.textContent = loading ? 'Loading audio tour…' : loadError;
+      return;
+    }
     const live = playing() && voice.state.progress;
     if (live) { position = live.completed; chapter = live.chapter; }
     const wordsTotal = elapsedWords.at(-1) || 1;
@@ -72,10 +103,15 @@ export function createAudioTour(voice, { onNeedsChoice = () => {} } = {}) {
     offsets = (tour?.chapters ?? []).map(c => { const offset = total; for(const part of speechParts(c.text)){total++; elapsedWords.push(elapsedWords.at(-1) + wordCount(part));} return offset; });
     select.replaceChildren(...(tour?.chapters ?? []).map((c,i)=>el('option',{value:i},c.title)));
   }
+  function cancelPending() {
+    generation++;
+    if (loading || loadError) { loading = false; loadError = ''; opened = false; draw(); }
+  }
   voice.watch(draw);
-  return { trigger, controls,
+  return { trigger, controls, cancelPending,
     show(nextTour) {
       if (nextTour?.id === tour?.id) return;
+      cancelPending();
       if (playing()) voice.stop();
       tour = nextTour; position = 0; chapter = 0; total = 0; opened = false; elapsedWords = [0];
       prepare();

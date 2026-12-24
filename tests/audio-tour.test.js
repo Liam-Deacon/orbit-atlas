@@ -72,6 +72,14 @@ test('authored tours meet the duration target without duplicate chapters, with s
   }
 });
 
+test('all four giants have four distinct authored tours', () => {
+  for(const id of ['jupiter','saturn','uranus','neptune']){
+    const tours=LEVELS.map(({id:level})=>audioTour(getEntry(id),level));
+    assert.ok(tours.every(tour=>tour.authored&&tour.estimatedSeconds>=300&&tour.estimatedSeconds<=600));
+    assert.equal(new Set(tours.map(tour=>tour.chapters.map(ch=>ch.text).join(' '))).size,4);
+  }
+});
+
 test('browse without building any narration or guide index until the title button is pressed', t => {
   useFakeDocument(t);
   const view=fakeView([fakeVoice('Calm')]);
@@ -96,4 +104,100 @@ test('browse without building any narration or guide index until the title butto
   player.show(deferred('saturn:science'));
   assert.equal(view.speechSynthesis.queue.length,0);
   assert.equal(loaded,1);
+});
+
+test('cosmic story has a separate authored, cited tour for each supported age tier', async () => {
+  const { topicAudioTour } = await import('../src/data/audio-tours.js');
+  const little = topicAudioTour('origins','little');
+  const science = topicAudioTour('origins','science');
+  for(const tour of [little,science]){
+    assert.ok(tour.estimatedSeconds >= 300 && tour.estimatedSeconds <= 600);
+    assert.ok(tour.chapters.length >= 5);
+    assert.ok(tour.chapters.every(c=>c.sources.length&&c.text.length&&c.words>0));
+  }
+  assert.notEqual(little.chapters[0].text,science.chapters[0].text);
+  assert.equal(topicAudioTour('unknown','science'),null);
+});
+
+test('comet and stellar-life topics are distinct cited extended journeys', async () => {
+  const {topicAudioTour}=await import('../src/data/audio-tours.js');
+  for(const key of ['comets','star-types']) {
+    const a=topicAudioTour(key,'little'), b=topicAudioTour(key,'science');
+    for(const tour of [a,b]){
+      assert.equal(tour.chapters.length,6);
+      assert.ok(tour.estimatedSeconds>=300&&tour.estimatedSeconds<=600);
+      assert.ok(tour.chapters.every(c=>c.sources.length&&c.sources.every(s=>s.title&&s.url.startsWith('https://'))));
+    }
+    assert.notEqual(a.chapters[0].text,b.chapters[0].text);
+  }
+});
+
+test('all twelve topic tours have separate age-level scripts, citations and 5–10 minute estimates', async () => {
+  const {topicAudioTour}=await import('../src/data/audio-tours.js');
+  for (const key of ['origins','comets','star-types']) {
+    const tours=['little','junior','teen','science'].map(level=>topicAudioTour(key,level));
+    for (const tour of tours) {
+      assert.equal(tour.chapters.length,6);
+      assert.ok(tour.estimatedSeconds>=300 && tour.estimatedSeconds<=600,tour.id);
+      assert.ok(tour.chapters.every(c=>c.text && c.words>0 && c.sources.length && c.sources.every(s=>s.title && /^https:\/\//.test(s.url))),tour.id);
+    }
+    assert.equal(new Set(tours.map(t=>t.chapters.map(c=>c.text).join(' '))).size,4);
+  }
+});
+
+test('lazy narration opens on demand, ignores stale results, and requires a fresh play gesture after loading', async t => {
+  useFakeDocument(t);
+  const view=fakeView([fakeVoice('Calm')]);
+  const player=createAudioTour(createGuideVoice({view}));
+  let resolve, attempts=0;
+  const ready={id:'earth:science',name:'Earth',estimatedSeconds:20,profile:{pace:1,pitch:1},chapters:[{title:'Discover',text:'There is a new world to explore.'}]};
+  const descriptor={id:ready.id,name:ready.name,load(){ attempts++;return new Promise(r=>{resolve=r;}); }};
+  player.show(descriptor);
+  assert.equal(attempts,0);
+  player.trigger.fire('click');
+  assert.equal(attempts,1);
+  assert.equal(player.trigger.attributes['aria-busy'],'true');
+  player.cancelPending();
+  resolve(ready); await Promise.resolve(); await Promise.resolve();
+  assert.equal(player.controls.hidden,true); assert.equal(view.speechSynthesis.queue.length,0);
+  player.trigger.fire('click');
+  resolve(ready); await Promise.resolve(); await Promise.resolve();
+  assert.equal(player.trigger.attributes['aria-busy'],'false');
+  assert.equal(view.speechSynthesis.queue.length,0);
+  player.controls.all('button').find(b=>b.textContent==='Play').fire('click');
+  assert.ok(view.speechSynthesis.queue.length);
+  player.show(null); assert.equal(view.speechSynthesis.queue.length,0);
+});
+test('lazy tour failure is visible, safe and retryable', async t => {
+  useFakeDocument(t);
+  const view=fakeView([fakeVoice('Calm')]);
+  const player=createAudioTour(createGuideVoice({view}));
+  const ready={id:'earth:science',name:'Earth',estimatedSeconds:20,profile:{pace:1,pitch:1},chapters:[{title:'Discover',text:'There is a new world to explore.'}]};
+  let attempt=0;
+  player.show({...ready,chapters:undefined,load:()=>++attempt===1?Promise.reject(Error('offline')):Promise.resolve(ready)});
+  player.trigger.fire('click'); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+  assert.match(player.controls.textContent,/retry/);
+  player.trigger.fire('click'); await Promise.resolve(); await Promise.resolve();
+  assert.equal(view.speechSynthesis.queue.length,0);
+  player.controls.all('button').find(b=>b.textContent==='Play').fire('click');
+  assert.ok(view.speechSynthesis.queue.length);
+});
+test('lightweight topic descriptors agree with all authored topic names and levels', async () => {
+  const {describeTopicTour,TOPIC_TOUR_NAMES}=await import('../src/data/audio-tour-loader.js');
+  const {TOPIC_TOURS}=await import('../src/data/audio-tour-topics.js');
+  assert.deepEqual(Object.keys(TOPIC_TOUR_NAMES).sort(),Object.keys(TOPIC_TOURS).sort());
+  for (const key of Object.keys(TOPIC_TOURS)) for (const {id:level} of LEVELS) {
+    const descriptor=describeTopicTour(key,level);
+    assert.equal(descriptor.name,TOPIC_TOURS[key].name);
+    assert.equal((await descriptor.load()).id,descriptor.id);
+  }
+});
+
+
+test('the four large moons have independent authored Little and Science tours', () => {
+  const coverage=tourCoverage();
+  for(const id of ['io','europa','ganymede','titan']) for(const level of ['little','science']){
+    const row=coverage.find(c=>c.id===id+':'+level);
+    assert.ok(row?.authored&&row.estimatedSeconds>=300&&row.estimatedSeconds<=600,id+':'+level);
+  }
 });
