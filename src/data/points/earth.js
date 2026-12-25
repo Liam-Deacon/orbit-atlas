@@ -10,11 +10,15 @@
 // summary is for ages 5 to 7, detail for 8 and up, evidence is the Science note.
 // Coordinates are rounded to about 0.1 degree: enough for a drawn globe only.
 
+import { EARTH_SCIENCE, earthTopic } from '../earth-science/manifest.js';
+import { dynamicEarthPoints } from './dynamic-earth.js';
 import { LINKS } from './links.js';
 
 const TODAY = 'today';
-const make = (kind, placement) => (id, [lat, lon], chapters, short, title, copy) =>
-  Object.freeze({ id, kind, placement, anchor: Object.freeze({ lat, lon }), chapters, short, title, ...copy });
+/** A `topic` is a Dynamic Earth article. The pin links to it and can be listed by its theme. */
+const reads = (topic) => (topic ? { topic, route: Object.freeze([EARTH_SCIENCE, topic]), routeLabel: `Read: ${earthTopic(topic).name}` } : {});
+const make = (kind, placement) => (id, [lat, lon], chapters, short, title, { topic, ...copy }) =>
+  Object.freeze({ id, kind, placement, anchor: Object.freeze({ lat, lon }), chapters, short, title, ...reads(topic), ...copy });
 const place = make('landmark', 'mapped');
 const site = make('evidence', 'site');
 const debated = make('debated', 'site');
@@ -24,56 +28,56 @@ const setting = make('setting', 'concept');
 export const EARTH_POINTS = Object.freeze([
   // ---- Earth today: moving plates, oceans and living places ------------------------
   place('mid-atlantic-ridge', [64.3, -21.1], [TODAY], 'Atlantic Ridge', 'Where the seafloor pulls apart', {
-    found: 'Iceland, on the Mid-Atlantic Ridge', priority: 1,
+    topic: 'plates', found: 'Iceland, on the Mid-Atlantic Ridge', priority: 1,
     summary: 'Two giant pieces of Earth are slowly moving apart here. Melted rock rises and fills the gap.',
     detail: 'The Mid-Atlantic Ridge is a chain of undersea mountains where two plates separate by a few centimetres a year. New ocean floor forms along it. In Iceland the ridge rises above the sea, so you can walk between the plates.',
     evidence: 'Seafloor rocks get older with distance from the ridge on both sides, and carry matching magnetic stripes. That pattern is a key test of seafloor spreading.',
     source: LINKS.plates,
   }),
   place('mariana-trench', [11.3, 142.2], [TODAY], 'Deepest ocean', 'The Mariana Trench', {
-    found: 'Challenger Deep, western Pacific Ocean', priority: 1,
+    topic: 'plates', found: 'Challenger Deep, western Pacific Ocean', priority: 1,
     summary: 'This is the deepest known part of the ocean. The highest mountain would fit inside it, under water.',
     detail: 'Here one plate of ocean floor bends and sinks under another. The deepest part, the Challenger Deep, is nearly 11 kilometres down. The plate that sinks is old, cold and heavy.',
     evidence: 'Depth comes from sonar and from pressure measured by vehicles that reached the bottom. Results differ by tens of metres because sound speed changes with temperature, salt and pressure.',
     source: LINKS.deepest, more: [LINKS.plates],
   }),
   place('san-andreas', [35.1, -119.7], [TODAY], 'San Andreas Fault', 'Plates sliding side by side', {
-    found: 'California, USA',
+    topic: 'earthquakes', found: 'California, USA',
     summary: 'Two pieces of Earth’s crust slide past each other here. When they slip suddenly, the ground shakes.',
     detail: 'At the San Andreas Fault the Pacific Plate moves northwest past the North American Plate. Nothing is built or swallowed at this kind of boundary, but locked parts store strain and release it as earthquakes.',
     evidence: 'Offset streams, fences and rocks record the slip. The motion is a long-term average of a few centimetres a year. It does not predict the date of the next earthquake.',
     source: LINKS.plates,
   }),
   place('hawaii', [19.4, -155.3], [TODAY], 'Hawaiʻi', 'A volcano far from any plate edge', {
-    found: 'Kīlauea, Hawaiʻi. The island is too small for this simplified map.',
+    topic: 'volcanoes', found: 'Kīlauea, Hawaiʻi. The island is too small for this simplified map.',
     summary: 'Hot rock rises from deep below and makes volcanoes. That is how these islands grew.',
     detail: 'Most volcanoes sit at the edges of plates. Hawaiʻi is in the middle of one. Hot rock rises from below while the Pacific Plate slides over it, so the islands form a line, with the youngest at one end.',
     evidence: 'The islands and underwater mountains get steadily older to the northwest. How deep the rising rock comes from is still studied with earthquake waves.',
     source: LINKS.hotspots,
   }),
   place('ring-of-fire', [35.4, 138.7], [TODAY], 'Ring of Fire', 'Mount Fuji and the Ring of Fire', {
-    found: 'Japan',
+    topic: 'volcanoes', found: 'Japan',
     summary: 'Many volcanoes stand around the Pacific Ocean like beads on a necklace. Fuji is one of them.',
     detail: 'Around much of the Pacific, ocean plates sink below their neighbours. Water carried down helps the hot rock above to melt, and volcanoes grow. The same sinking plates cause many of the world’s largest earthquakes.',
     evidence: 'Earthquakes trace the sinking plates as sloping sheets hundreds of kilometres deep. The “ring” is a pattern of many separate boundaries, not one connected volcano.',
     source: LINKS.ringOfFire,
   }),
   place('andes', [-20, -68], [TODAY], 'Andes', 'Mountains above a sinking plate', {
-    found: 'The central Andes, South America',
+    topic: 'plates', found: 'The central Andes, South America',
     summary: 'The seafloor slides under South America here. The land above was pushed up into tall mountains.',
     detail: 'The Nazca Plate sinks beneath the South American Plate along a deep trench offshore. The edge of the continent has been squeezed, thickened and lifted into the Andes, with a line of volcanoes among them.',
     evidence: 'The offshore trench, deepening earthquakes and volcano chain together show a plate going down. Compare the Himalaya, where two continents collide and neither sinks easily.',
     source: LINKS.plates,
   }),
   place('east-africa', [-2.5, 36], [TODAY], 'East African Rift', 'A continent beginning to split', {
-    found: 'Kenya and Tanzania',
+    topic: 'plates', found: 'Kenya and Tanzania',
     summary: 'The land is very slowly stretching here. Long valleys and volcanoes show where.',
     detail: 'East Africa is being pulled apart, opening long valleys with volcanoes and lakes. If the stretching goes on for many millions of years, the sea could flood in. Not every rift gets that far; some stop.',
     evidence: 'Satellite positioning measures the stretching at millimetres a year. A new ocean is a possible future, not a forecast.',
     source: LINKS.rift,
   }),
   place('pacific', [-8, -128], [TODAY], 'Pacific Ocean', 'The biggest ocean', {
-    found: 'The South Pacific Ocean', priority: 3,
+    topic: 'water', found: 'The South Pacific Ocean', priority: 3,
     summary: 'The Pacific is the biggest ocean. It covers about a third of Earth!',
     detail: 'The Pacific holds about half of the free water on Earth. It is slowly shrinking, as its floor sinks into trenches around the edge faster than the Atlantic is widening on the other side of the world.',
     evidence: 'Area comes from mapping, and volume from depth surveys. Much of the seafloor has only been mapped in coarse detail from satellites.',
@@ -87,7 +91,7 @@ export const EARTH_POINTS = Object.freeze([
     source: LINKS.reef,
   }),
   place('amazon', [-2.3, -62], [TODAY], 'Amazon', 'The Amazon rainforest', {
-    found: 'Central Amazon, Brazil',
+    topic: 'water', found: 'Central Amazon, Brazil',
     summary: 'A huge, wet forest full of life. Monkeys, frogs, river dolphins and giant trees all live here.',
     detail: 'The Amazon is one of the richest places on Earth for different kinds of living things. Flooded forests, lakes and river channels make many separate homes. The trees also send water back into the air, which falls again as rain.',
     evidence: 'Species counts are estimates. Many insects, fungi and microbes here have never been named.',
@@ -101,7 +105,7 @@ export const EARTH_POINTS = Object.freeze([
     source: LINKS.vents, more: [LINKS.whereLife],
   }),
   place('antarctic-ice', [-75.1, 123.4], [TODAY], 'Ancient ice', 'Old air trapped in ice', {
-    found: 'Dome C, Antarctica',
+    topic: 'ice', found: 'Dome C, Antarctica',
     summary: 'This ice is very, very old. Tiny bubbles inside hold air from long ago.',
     detail: 'Snow piled up for hundreds of thousands of years and squeezed into ice. Scientists drill long cores and measure the air in the bubbles. The record covers about 800,000 years of ice ages and warm spells.',
     evidence: 'Bubbles are direct samples of old air. Carbon dioxide today is higher than anywhere in that ice-core record.',
@@ -114,6 +118,7 @@ export const EARTH_POINTS = Object.freeze([
     evidence: 'Watching living mats lets geologists test which layered shapes need life and which can form without it. That comparison matters most for the oldest, most altered rocks.',
     source: LINKS.sharkBay, more: [LINKS.manyPlaces],
   }),
+  ...dynamicEarthPoints(place),
 
   // ---- Earth is born ------------------------------------------------------------------
   setting('magma-ocean', [-10, -150], ['formation'], 'Melted surface', 'An ocean of melted rock', {

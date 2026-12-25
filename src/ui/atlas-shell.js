@@ -5,7 +5,7 @@ import { PLACE_FILTERS, placeIndex } from '../lib/place-index.js';
 import { rankEntries, searchText } from '../lib/place-search.js';
 import './places.css';
 
-export function installAtlasMenu({ home, ask, encyclopedia, compare, timelapse, places, about, reset = () => document.getElementById('reset').click() }) {
+export function installAtlasMenu({ home, ask, encyclopedia, earth, compare, timelapse, places, about, reset = () => document.getElementById('reset').click() }) {
   const toggle = document.getElementById('atlas-toggle');
   const placesButton = document.getElementById('places-button');
   const menu = document.getElementById('atlas-menu');
@@ -36,7 +36,7 @@ export function installAtlasMenu({ home, ask, encyclopedia, compare, timelapse, 
     placesButton.focus({ preventScroll: true }); // Safari does not focus a clicked button.
     places();
   });
-  for (const [id, action] of Object.entries({ home, 'atlas-places': places, 'atlas-ask': ask, 'atlas-encyclopedia': encyclopedia, 'atlas-compare': compare, 'atlas-timelapse': timelapse, 'atlas-about': about, 'atlas-reset': reset })) {
+  for (const [id, action] of Object.entries({ home, 'atlas-places': places, 'atlas-ask': ask, 'atlas-encyclopedia': encyclopedia, 'atlas-earth': earth, 'atlas-compare': compare, 'atlas-timelapse': timelapse, 'atlas-about': about, 'atlas-reset': reset })) {
     if (typeof action !== 'function') continue;
     document.getElementById(id)?.addEventListener('click', () => {
       close({ returnFocus: true });

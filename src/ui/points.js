@@ -11,8 +11,9 @@ import { missionFigure } from './mission-photos.js';
 import { kit } from '../art/kit.js';
 import { EARTH_SCENES } from '../art/earth-scenes.js';
 import { EARTH_STAGES } from '../data/encyclopedia/earth.js';
+import { EARTH_SCIENCE, earthTopic } from '../data/earth-science/manifest.js';
 import {
-  CHAPTERS, DEFAULT_CHAPTER, KINDS, chapterFor, getChapter, getPoint, hasChapters, isApproximate, placementNote, pointSpeech, pointText, pointsFor,
+  CHAPTERS, DEFAULT_CHAPTER, KINDS, THEMES, chapterFor, getChapter, getPoint, hasChapters, isApproximate, placementNote, pointSpeech, pointText, pointsFor, themeOf,
 } from '../data/points/index.js';
 import { anchorVector, diskRadius, layoutNames, layoutPins, pickPin, projectPoints, transformPoint, turnToward } from '../lib/globe-points.js';
 import './points.css';
@@ -58,6 +59,7 @@ export function installPoints({
   let body = null;
   let slider = false; // True while a time-lapse picks the chapter.
   let chapter = DEFAULT_CHAPTER;
+  let theme = ''; // A Dynamic Earth group, or '' for every point.
   let globe = 'modern'; // On an 'ancient' globe there are no pins, only the list.
   let points = [];
   let selected = null;
@@ -152,9 +154,12 @@ export function installPoints({
   const show = el('input', { type: 'checkbox', checked: true, onchange: () => { visible = show.checked; if (!visible) hidePins(); layer.hidden = !visible || !points.length; } });
   const picker = el('select', { onchange: () => api.setChapter(picker.value) }, CHAPTERS.map(({ id, name }) => el('option', { value: id }, id === DEFAULT_CHAPTER ? 'Today' : name)));
   const pickerRow = el('label', { class: 'poi-tray__time' }, el('span', {}, 'Time'), picker);
+  const themePicker = el('select', { onchange: () => api.setTheme(themePicker.value) }, el('option', { value: '' }, 'All places'), THEMES.map(({ id, name }) => el('option', { value: id }, name)));
+  const themeRow = el('label', { class: 'poi-tray__time' }, el('span', {}, 'Theme'), themePicker);
   const lifeLink = el('button', { type: 'button', class: 'button button--quiet', onclick: () => onEncyclopedia('life') }, 'Life on Earth timeline');
+  const scienceLink = el('button', { type: 'button', class: 'button button--quiet', onclick: () => onEncyclopedia(EARTH_SCIENCE) }, 'Dynamic Earth: how it all works');
   const showRow = el('label', { class: 'poi-tray__show' }, show, el('span', {}, 'Show pins on the globe'));
-  const tray = el('div', { class: 'poi-tray', id: 'poi-tray', hidden: true }, pickerRow, about, list, showRow, lifeLink);
+  const tray = el('div', { class: 'poi-tray', id: 'poi-tray', hidden: true }, pickerRow, themeRow, about, list, showRow, scienceLink, lifeLink);
   const bar = el('section', { class: 'poi-bar', 'aria-label': 'Points of interest', hidden: true }, toggle, tray);
   stage.after(bar);
 
@@ -188,7 +193,7 @@ export function installPoints({
   }, el('i', { class: isApproximate(point) ? 'is-approximate' : null }, String(index + 1)), el('span', {}, point.title, el('small', {}, KINDS[point.kind].name, note))));
 
   function rebuild() {
-    points = body ? pointsFor(body, { chapter }) : [];
+    points = body ? pointsFor(body, { chapter, theme }) : [];
     if (layer.contains(document.activeElement) || list.contains(document.activeElement)) toggle.focus({ preventScroll: true });
     nodes.clear();
     widths.clear();
@@ -210,7 +215,10 @@ export function installPoints({
     pickerRow.hidden = !timed || slider;
     showRow.hidden = !pinned();
     lifeLink.hidden = !timed;
+    // Only today's Earth has points for the Dynamic Earth articles.
+    themeRow.hidden = scienceLink.hidden = !timed || slider || chapter !== DEFAULT_CHAPTER;
     picker.value = chapter;
+    themePicker.value = theme;
     about.hidden = !timed || chapter === DEFAULT_CHAPTER;
     about.textContent = `${getChapter(chapter)?.when ?? ''}. ${pinned()
       ? 'The globe still shows today’s map. Solid pins mark where evidence is found now. Dashed pins are ideas, debated finds or approximate places.'
@@ -289,6 +297,7 @@ export function installPoints({
     get selected() { return selected ? getPoint(body, selected) : null; },
     get world() { return body; },
     get chapter() { return chapter; },
+    get theme() { return theme; },
     get points() { return points; },
     select,
     clear,
@@ -306,8 +315,23 @@ export function installPoints({
       body = next;
       slider = driven;
       chapter = DEFAULT_CHAPTER;
+      theme = '';
       globe = 'modern';
       rebuild();
+    },
+
+    /** Lists only one Dynamic Earth group: 'ground', 'sky' or 'water'. '' lists everything. */
+    setTheme(id) {
+      if (id === theme || !body || slider || chapter !== DEFAULT_CHAPTER) return false;
+      if (id && !pointsFor(body, { chapter, theme: id }).length) return false;
+      const gone = Boolean(id && selected) && themeOf(getPoint(body, selected)) !== id;
+      theme = id;
+      if (gone) clear({ silent: true });
+      rebuild();
+      markSelected();
+      announce(`${points.length} points of interest: ${THEMES.find((item) => item.id === id)?.name ?? 'all places'}`);
+      if (gone) onChange(null);
+      return true;
     },
 
     /**
@@ -321,6 +345,7 @@ export function installPoints({
       const stays = selected && pointsFor(body, { chapter: id }).some((point) => point.id === selected);
       const changed = id !== chapter;
       chapter = id;
+      if (changed) theme = '';
       globe = nextGlobe;
       const gone = Boolean(selected) && !stays;
       if (gone) clear({ silent: true });
@@ -337,6 +362,7 @@ export function installPoints({
       const point = getPoint(body, id);
       if (!point) return false;
       if (!slider) api.setChapter(chapterFor(point, preferred));
+      if (theme && themeOf(point) !== theme) api.setTheme(''); // Never refuse a link because of a filter.
       return select(id);
     },
 
@@ -441,6 +467,8 @@ export function installPoints({
         el('div', { class: 'panel__actions' },
           voice.button({ key: `point:${body}:${point.id}`, title: point.title, getText: () => pointSpeech(point, getLevel()) }),
           point.route && el('button', { type: 'button', class: 'button', onclick: () => onEncyclopedia(...point.route) }, point.routeLabel),
+          // Two older points keep the link they always had, so the article gets its own.
+          point.topic && point.route?.[0] !== EARTH_SCIENCE && el('button', { type: 'button', class: 'button', onclick: () => onEncyclopedia(EARTH_SCIENCE, point.topic) }, `Read: ${earthTopic(point.topic).name}`),
           chapterStage && el('button', { type: 'button', class: 'button', onclick: () => onEncyclopedia('earth-history', chapterStage.id) }, 'Read this chapter of Earth History'),
           chapterStage && el('button', { type: 'button', class: 'button button--quiet', onclick: () => onEncyclopedia('life') }, 'Life on Earth timeline')),
         figure,

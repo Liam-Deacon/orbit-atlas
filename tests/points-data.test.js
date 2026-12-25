@@ -59,7 +59,8 @@ test('the Moon, Mars and many other modelled worlds have pins', () => {
 });
 
 test('every point has a valid position, words for each level and a trusted source', () => {
-  const hosts = /(^|\.)(nasa\.gov|usgs\.gov|noaa\.gov|nps\.gov|nih\.gov|unesco\.org|esa\.int|nature\.com|doi\.org|si\.edu|berkeley\.edu|tarpits\.org|stratigraphy\.org|wustl\.edu)$/;
+  // weather.gov is NOAA's National Weather Service, and wmo.int is the World Meteorological Organization.
+  const hosts = /(^|\.)(nasa\.gov|usgs\.gov|noaa\.gov|weather\.gov|wmo\.int|nps\.gov|nih\.gov|unesco\.org|esa\.int|nature\.com|doi\.org|si\.edu|berkeley\.edu|tarpits\.org|stratigraphy\.org|wustl\.edu)$/;
   for (const { body, point } of everyPoint) {
     const name = `${body}/${point.id}`;
     const { lat, lon, ring, height } = point.anchor;

@@ -5,20 +5,15 @@ import { AUDIO_TOUR_SCRIPTS } from './audio-tour-scripts.js';
 import { TOPIC_TOURS } from './audio-tour-topics.js';
 import { buildGuideContent } from './guide-index.js';
 
-const levels = ['little', 'junior', 'teen', 'science'];
-const profiles = {
-  little: { pace: 0.88, pitch: 1.08, wordsPerMinute: 116 },
-  junior: { pace: 0.97, pitch: 1.02, wordsPerMinute: 126 },
-  teen: { pace: 1, pitch: 1, wordsPerMinute: 130 },
-  science: { pace: 0.98, pitch: 0.98, wordsPerMinute: 127 },
-};
+const levels = TOUR_LEVELS;
+const profiles = TOUR_PROFILES;
 const chapterNames = {
   overview: 'Meet this place', history: 'Its history', evidence: 'How we know', model: 'What scientists think',
   open: 'What we still wonder', fact: 'By the numbers', wow: 'Curiosities', finding: 'What missions found',
   composition: 'Inside this world', safety: 'Close encounters',
 };
 let material;
-import { wordCount } from './audio-tour-utils.js';
+import { wordCount, authoredTour, TOUR_LEVELS, TOUR_PROFILES } from './audio-tour-utils.js';
 export { wordCount } from './audio-tour-utils.js';
 const punctuate = (s) => /[.!?…]$/.test(s.trim()) ? s.trim() : s.trim() + '.';
 const canonical = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -27,11 +22,7 @@ export function audioTour(entry, level) {
   const at = Math.max(0, levels.indexOf(level));
   const profile = profiles[levels[at]];
   const authored = AUDIO_TOUR_SCRIPTS[entry.id]?.[level];
-  if (authored) {
-    const chapters = authored.map(c => ({ ...c, words: wordCount(c.text) }));
-    const words = chapters.reduce((n,c)=>n+c.words,0);
-    return { id: entry.id + ':' + level, name: entry.name, level, profile, chapters, words, authored: true, estimatedSeconds: Math.round(words*60/profile.wordsPerMinute) };
-  }
+  if (authored) return authoredTour({ id: entry.id + ':' + level, name: entry.name, level, chapters: authored });
   material ??= buildGuideContent();
   const groups = new Map();
   const seen = new Set();
@@ -92,8 +83,5 @@ export function topicAudioTour(topic, level) {
   const item = TOPIC_TOURS[topic];
   const authored = item?.scripts[level];
   if (!authored) return null;
-  const profile = profiles[level];
-  const chapters = authored.map(c=>({...c,words:wordCount(c.text)}));
-  const words = chapters.reduce((n,c)=>n+c.words,0);
-  return {id:'topic-'+topic+':'+level,name:item.name,level,profile,chapters,words,authored:true,estimatedSeconds:Math.round(words*60/profile.wordsPerMinute)};
+  return authoredTour({ id: 'topic-' + topic + ':' + level, name: item.name, level, chapters: authored });
 }

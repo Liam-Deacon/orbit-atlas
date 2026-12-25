@@ -39,6 +39,7 @@ Asset paths are relative (`base: './'`), so the site works at a project address 
 - **Earth History:** 14 illustrated chapters and 17 scenes from a young molten planet to today. Each shows the landscape, explains what changed and distinguishes ancient-life reconstructions from photographs.
 - **Points of interest:** numbered pins on the 3D globes of Earth, the Moon, Mars and other worlds. Tap one for its story and source. Earth's pins change with the chosen time. Dashed pins are ideas, debated finds or approximate places.
 - **Life on Earth:** a 13-step timeline from an unknown origin to today, with a page on why early life did well at the coast and why that does not show where life began.
+- **Dynamic Earth:** ten articles on how Earth works: plates, volcanoes, earthquakes, tsunamis, tornadoes, tropical cyclones, lightning, auroras, water, and ice and landslides. Each has animated diagrams, a small calculator, places on the globe and a spoken tour, at all four reading ages. Open it from the Atlas menu, Earth's panel, the encyclopedia or the finder. The animations explain; they are not forecasts. See [its guide](docs/dynamic-earth.md).
 - **Earth in motion:** scrub or play eight checkpoints from Pangaea to the present, switch cyclone hemisphere, follow a cold front, or watch the prevailing wind belts. Switch from the original explanatory animation to eight separately credited PALEOMAP reconstructions from Christopher Scotese (2016, v3), CC BY 4.0, resized and converted to WebP. The weather is modelled for learning, not a live forecast.
 - **Beyond the Solar System:** searchable reading pages include 25 stars, 17 galaxies, plus nebulae, exoplanets and black holes. The Stars and Galaxies sections also have illustrated tours. Some have interactive 3D destinations; the others are illustrated reading pages.
 
@@ -122,6 +123,7 @@ Three.js is used under the MIT License.
 | `src/art/origins-scenes.js`, `src/ui/origins.js` | Their drawings and pages |
 | `src/data/points/`, `src/lib/globe-points.js`, `src/ui/points.js` | Points of interest. See [the integration guide](docs/points-and-life.md) |
 | `src/data/life-history.js`, `src/ui/life-timeline.js` | The Life on Earth timeline |
+| `src/data/earth-science/`, `src/art/earth-diagrams*.js`, `src/ui/dynamic-earth.js` | Dynamic Earth. See [its guide](docs/dynamic-earth.md) |
 | `src/scene/engine.js` | Renderer, camera flights and the single animation loop |
 | `src/scene/surfaces.js` | Planet surfaces, painted once on the GPU |
 | `src/scene/*-stage*.js` | The solar system, deep space and story scenes |
@@ -165,6 +167,7 @@ Asteroids and comets are reading pages with no 3D body. Their text is in `src/da
 14. Pins on Earth, the Moon and Saturn: drag across them, tap them, zoom in, and open the list on a phone. Then every page of **Life on Earth**.
 15. All three time-lapses. Then Earth's with the points list open, on a phone in both orientations. The slider and the zoom buttons must stay in reach.
 16. **Space music** from the menu and from About: change track, order and volume, and listen for the drop while something is read aloud.
+17. **Dynamic Earth**: the steps in [docs/dynamic-earth.md](docs/dynamic-earth.md#before-a-release), including the links that refused an automated check and the figures not yet compared with their sources.
 
 `tests/origins-routes.test.js` runs the real encyclopedia against a small stand-in for a web page. It checks routes and clicks, not appearance, and is skipped on Node versions without `module.registerHooks`.
 

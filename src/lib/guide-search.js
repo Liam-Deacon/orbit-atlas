@@ -390,7 +390,7 @@ export function quoteFrom(text, terms, limit) {
 const KINDS = [
   ['paper', 'Research paper', /(?:^|\.)(?:doi\.org|nature\.com|ncbi\.nlm\.nih\.gov|sciencedirect\.com|iop\.org|arxiv\.org|geochemicalperspectivesletters\.org)$/],
   ['data', 'Data or technical archive', /(?:^|\.)(?:ssd\.jpl\.nasa\.gov|ntrs\.nasa\.gov|nssdc\.gsfc\.nasa\.gov|svs\.gsfc\.nasa\.gov|pds-geosciences\.wustl\.edu|archives\.esac\.esa\.int|stratigraphy\.org)$/],
-  ['agency', 'Science agency', /(?:^|\.)(?:nasa\.gov|esa\.int|noaa\.gov|usgs\.gov)$/],
+  ['agency', 'Science agency', /(?:^|\.)(?:nasa\.gov|esa\.int|noaa\.gov|weather\.gov|wmo\.int|usgs\.gov)$/],
   ['observatory', 'Observatory or mission team', /(?:^|\.)(?:esahubble\.org|eso\.org|eventhorizontelescope\.org|ligo\.caltech\.edu|cfht\.hawaii\.edu|stsci\.edu|noirlab\.edu|iau\.org)$/],
   ['museum', 'Museum', /(?:^|\.)si\.edu$/],
 ];

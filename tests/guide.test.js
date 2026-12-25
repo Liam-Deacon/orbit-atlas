@@ -125,7 +125,7 @@ test('Science mode adds evidence and lists research papers first', () => {
   assert.ok(ask('Is Pluto a planet?', { level: 'science' }).passages.some(({ field }) => field === 'evidence'));
   for (const { url } of content.sections.flatMap((section) => section.sources)) assert.notEqual(sourceKind(url).label, undefined);
   assert.equal(sourceKind('https://doi.org/10.1000/x').label, 'Research paper');
-  assert.equal(sourceKind('https://science.nasa.gov/mars/').label, 'Science agency');
+  for (const url of ['https://science.nasa.gov/mars/', 'https://www.weather.gov/safety/lightning', 'https://public.wmo.int/media/news']) assert.equal(sourceKind(url).label, 'Science agency');
   const lab = labFor(content.topics.get('sun'));
   assert.ok(content.topics.has(lab.topic) && lab.sources.length > 0);
 });

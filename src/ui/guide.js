@@ -81,9 +81,12 @@ const external = ({ title, url }) => el('a', { href: url, target: '_blank', rel:
  * `research`  from createGuideResearch(). Adds a search outside the atlas, off until used.
  * `loadModel`  loads the code for on-device summaries. It runs when the window first opens
  *              in a mode that offers them, never at startup, and downloads no model.
+ *
+ * `loadCollectors` brings the words of pages that are not downloaded with the atlas. It runs
+ * when the window first opens. `openArticle` may return a promise for such a page.
  */
 export function installGuide({
-  getLevel, setLevel, openArticle, openPlace, openStory, articles, categoryFor, collectors,
+  getLevel, setLevel, openArticle, openPlace, openStory, articles, categoryFor, collectors = [], loadCollectors = null,
   narrator = null, voice = null, listening = null, localAsr = null, research = null, suspendView = () => {}, resumeView = () => {}, model = null,
   loadModel = async () => (await import('../lib/guide-model.js')).createOnDeviceModel(),
 }) {
@@ -98,8 +101,36 @@ export function installGuide({
   let speaking = null;
   let turnCount = 0;
 
+  let openedFrom = null;
+  let pages = { state: loadCollectors ? 'waiting' : 'done', collectors: [] };
+
   /** The index is built the first time the window opens, not while the app starts. */
-  const ready = () => { guide ??= createGuide(buildGuideContent({ articles, categoryFor, collectors })); return guide; };
+  const ready = () => { guide ??= createGuide(buildGuideContent({ articles, categoryFor, collectors: [...collectors, ...pages.collectors] })); return guide; };
+
+  /** Adds the pages that are downloaded separately. Until then, and if that fails, the rest still works. */
+  async function addPages() {
+    if (pages.state !== 'waiting') return;
+    pages.state = 'loading';
+    try {
+      pages = { state: 'done', collectors: await loadCollectors() };
+      guide = null;
+      ready();
+    } catch {
+      pages.state = 'waiting'; // The next opening tries again.
+    }
+    const turn = turns.at(-1);
+    if (!turn) {
+      if (!context && dialog.open) { startFrom(openedFrom); drawSubject(); }
+      return;
+    }
+    // Somebody was quick to ask. Look again, and only now decide whether the atlas has no answer.
+    const { searchLater } = turn;
+    turn.searchLater = false;
+    if (turn.answer.kind !== 'answer' && pages.state === 'done') {
+      answerAgain(turn, { search: searchLater });
+      drawSubject();
+    } else if (searchLater && dialog.open) offerOutside(turn.answer);
+  }
   const topicName = (id) => guide?.content.topics.get(id)?.name ?? '';
   const touch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
   const quotesOnly = () => getLevel() === 'little';
@@ -198,7 +229,8 @@ export function installGuide({
   function go(route, section) {
     close();
     const root = route.view === 'article' ? openArticle(route.category, route.id) : route.view === 'story' ? openStory(route.id, route.step ?? 0) : openPlace(route.id);
-    revealSection(root, section);
+    if (typeof root?.then === 'function') root.then((page) => revealSection(page, section));
+    else revealSection(root, section);
   }
 
   /** A real link, so it can be copied or opened in a new tab. A plain click stays in the app. */
@@ -289,7 +321,8 @@ export function installGuide({
     }
     stopWork();
     const answer = answerQuestion(ready(), question, { level: getLevel(), context: from, wide });
-    const turn = { id: turnCount += 1, from, wide, answer, node: null, ai: null, voice: null };
+    const waiting = pages.state === 'loading';
+    const turn = { id: turnCount += 1, from, wide, answer, node: null, ai: null, voice: null, searchLater: waiting && !voiceTurn };
     turns.push(turn);
     while (turns.length > MAX_TURNS) drop(turns.shift());
     context = answer.context;
@@ -302,7 +335,7 @@ export function installGuide({
     else turn.heading.focus({ preventScroll: true });
     turn.node.scrollIntoView({ block: 'start' });
     announce(answer);
-    offerOutside(answer, { search: !voiceTurn });
+    offerOutside(answer, { search: !voiceTurn && !waiting });
     if (voiceTurn) voice?.readConversation(spoken(answer), { owner: turn.voice?.owner });
     else voice?.readReply(spoken(answer), { owner: turn.voice?.owner }); // Silent unless "Read replies aloud" is on.
   }
@@ -329,14 +362,18 @@ export function installGuide({
 
   function refreshLast() {
     const turn = turns.at(-1);
-    if (!turn || turn.answer.level === getLevel()) return;
+    // Changing the reading mode is not a new question, so it never starts an outside search.
+    if (turn && turn.answer.level !== getLevel()) answerAgain(turn);
+  }
+
+  function answerAgain(turn, { search = false } = {}) {
     stopWork();
     turn.answer = answerQuestion(ready(), turn.answer.question, { level: getLevel(), context: turn.from, wide: turn.wide });
     turn.ai = null;
     context = turn.answer.context;
     drawTurn(turn);
     announce(turn.answer);
-    offerOutside(turn.answer, { search: false }); // Changing the reading mode is not a new question.
+    offerOutside(turn.answer, { search: search && dialog.open });
   }
 
   function drawSubject() {
@@ -561,14 +598,18 @@ export function installGuide({
     dialog.style.setProperty('--guide-top', `${Math.floor(viewport.offsetTop + 6)}px`);
   }
 
+  function startFrom(page) {
+    const topic = page?.topicId ? guide.content.topics.get(page.topicId) : page && topicOnPage(guide, page.category, page.id);
+    if (!topic) return;
+    context = contextFor(guide, topic.id);
+    suggestFor = topic.id;
+  }
+
   /** `page` is the encyclopedia page it was opened from, so "it" can mean that page. */
   function open(page = null) {
     ready();
-    const topic = page?.topicId ? guide.content.topics.get(page.topicId) : page && topicOnPage(guide, page.category, page.id);
-    if (topic) {
-      context = contextFor(guide, topic.id);
-      suggestFor = topic.id;
-    }
+    openedFrom = page;
+    startFrom(page);
     drawIntro();
     drawSubject();
     refreshLast();
@@ -582,6 +623,7 @@ export function installGuide({
     if (touch()) title.focus();
     else input.focus();
     checkModel();
+    addPages();
   }
 
   function close() {

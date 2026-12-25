@@ -1,0 +1,95 @@
+/* Dynamic Earth: overview cards, animated diagrams, sums to try, tables and the flat map. */
+.earth-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; }
+.earth-buttons--ends { justify-content: space-between; margin-top: 1.4rem; }
+.earth-buttons .button, .earth-diagram__transport .button { min-height: 44px; }
+.earth-buttons .button[aria-pressed="true"], .earth-map__list .button[aria-pressed="true"], .earth-diagram__transport .button[aria-pressed="true"] { color: #072743; background: #b5ecff; border-color: #b5ecff; }
+
+.earth-cards { list-style: none; margin: .7rem 0 1.2rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); gap: .75rem; }
+.earth-cards > li { display: grid; min-width: 0; }
+.earth-card {
+  display: grid; align-content: start; gap: .25rem; min-width: 0; padding: 0 0 .8rem; overflow: hidden; text-align: left; font: inherit; line-height: 1.35;
+  color: #f0f5ff; background: #0b1325; border: 1px solid #37537499; border-radius: 1rem; cursor: pointer;
+}
+.earth-card__art { display: block; aspect-ratio: 16 / 9; }
+.earth-card__art svg { display: block; width: 100%; height: 100%; }
+/* Labels are too small to read on a card, and the card has a title. */
+.earth-card__art text { display: none; }
+.earth-card > :is(strong, span:last-child) { padding: 0 .8rem; overflow-wrap: anywhere; }
+.earth-card > span:last-child { color: #afbedb; font-size: .86rem; }
+.earth-card:focus-visible, .earth-diagram__steps button:focus-visible, .earth-table__scroll:focus-visible { outline: 3px solid #5cc8ff; outline-offset: 2px; }
+@media (hover: hover) { .earth-card:hover { background: #17305099; } }
+
+.earth-diagram { margin: .6rem 0 1.2rem; }
+.earth-diagram__screen { border: 1px solid #4e7894; border-radius: 1rem; overflow: hidden; background: #091c32; }
+.earth-diagram__screen svg { display: block; width: 100%; height: auto; font-family: system-ui, sans-serif; }
+/* Room for the longest step, so the buttons below stay put while it plays. */
+.earth-diagram__story { min-height: 7.2rem; margin-top: .7rem; padding: .7rem 1rem; border: 1px solid #405e79; border-radius: 1rem; background: #10263f; }
+.atlas-library .earth-diagram__story :is(h5, p) { margin: 0 0 .25rem; }
+.earth-diagram__transport { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .7rem 0; }
+.earth-diagram__play { min-width: 6.4rem; }
+[data-calm="true"] .earth-diagram__play { display: none; }
+.atlas-library .earth-diagram__transport input, .atlas-library .earth-lab input { min-height: 44px; padding: 0; background: none; accent-color: #ffb648; }
+.earth-diagram__transport input { flex: 1 1 100%; min-width: 0; }
+.earth-diagram__steps { list-style: none; margin: .4rem 0 .8rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: .4rem; }
+.earth-diagram__steps button {
+  display: flex; align-items: center; gap: .55rem; width: 100%; min-height: 44px; padding: .35rem .6rem; font: inherit; font-size: .9rem; line-height: 1.25; text-align: left;
+  color: #d5e0f6; background: none; border: 1px solid #37537499; border-radius: .7rem; cursor: pointer;
+}
+.earth-diagram__steps button > span { flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #26435f; font-weight: 700; }
+.earth-diagram__steps button[aria-current] { color: #fff; border-color: #ffb648; background: #3a2f1a; }
+.earth-diagram__steps button[aria-current] > span { color: #1d1200; background: #ffb648; }
+.earth-diagram figcaption { color: #c7dcf2; font-size: .88rem; line-height: 1.5; }
+
+.earth-lab { padding: .8rem 1rem; border: 1px solid #527bb06b; border-radius: 1rem; background: #15304b66; }
+.earth-lab__input { display: grid; grid-template-columns: 1fr auto; gap: 0 .8rem; margin: .5rem 0; }
+.earth-lab__input output { font-weight: 700; font-variant-numeric: tabular-nums; }
+.earth-lab__input input { grid-column: 1 / -1; width: 100%; }
+.earth-lab__headline { margin: .4rem 0; font-size: 1.25rem; font-weight: 750; color: #ffd28e; }
+.earth-lab__bar { height: 12px; overflow: hidden; border-radius: 6px; background: #78a5f01f; }
+.earth-lab__bar span { display: block; height: 100%; border-radius: 6px; background: #ffb648; }
+.earth-lab__rows { display: grid; gap: .5rem; margin: .7rem 0; }
+.earth-lab__rows div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: .8rem; }
+.earth-lab__rows dt { color: #afbedb; }
+.earth-lab__rows dd { margin: 0; font-weight: 650; }
+
+.earth-steps { padding-left: 1.3rem; }
+.earth-steps li { margin: .6rem 0; }
+.earth-steps p { margin: .2rem 0; }
+.earth-numbers .fine { margin-top: .3rem; font-weight: 400; font-size: .86rem; line-height: 1.45; }
+.earth-notes { display: grid; gap: .7rem; margin: 0; }
+.earth-notes dt { font-weight: 700; }
+.earth-notes dd { margin: .15rem 0 0; line-height: 1.55; }
+.earth-safety { margin: 1rem 0; padding: .2rem 1rem .8rem; border: 1px solid #6fbf8a; border-radius: 12px; background: #123524; }
+.atlas-library .earth-safety h4 { color: #a8f0c0; }
+.earth-formula { margin: .7rem 0; padding: .2rem 1rem .6rem; border: 1px solid #527bb06b; border-radius: 12px; }
+.earth-formula__line { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 1.05rem; color: #a9ecff; overflow-wrap: anywhere; }
+
+.earth-table { margin: 1.1rem 0; }
+.earth-table__scroll { overflow-x: auto; border: 1px solid #37537499; border-radius: 1rem; }
+.earth-table table { width: 100%; border-collapse: collapse; font-size: .92rem; line-height: 1.4; }
+.earth-table caption { padding: .7rem .8rem .4rem; font-weight: 750; text-align: left; }
+.earth-table :is(th, td) { min-width: 7.5rem; padding: .5rem .8rem; text-align: left; vertical-align: top; border-top: 1px solid #37537466; }
+.earth-table thead th { color: #afbedb; font-size: .84rem; }
+
+.earth-map__sheet { overflow: hidden; border: 1px solid #4e7894; border-radius: 1rem; cursor: pointer; }
+.earth-map__sheet svg { display: block; width: 100%; height: auto; }
+.earth-pin { stroke: #06101f; stroke-width: 3; fill: #ffb27a; }
+.earth-pin--sky { fill: #a9d8ff; }
+.earth-pin--water { fill: #8df0d0; }
+.earth-pin[data-on="true"] { stroke: #fff; stroke-width: 5; }
+.earth-map__list { list-style: none; display: flex; flex-wrap: wrap; gap: .45rem; margin: .7rem 0; padding: 0; }
+.earth-map__list .button { min-height: 44px; }
+.earth-map__card { min-height: 9rem; padding: .3rem 1rem .6rem; border: 1px solid #405e79; border-radius: 1rem; background: #10263f; }
+
+@media (max-width: 620px) {
+  .earth-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .earth-card { font-size: .92rem; }
+  .earth-card > :is(strong, span:last-child) { padding: 0 .6rem; }
+  /* The picture runs to the edges of the window, so its labels are as large as they can be. */
+  .earth-diagram__screen { margin-inline: -12px; border-inline: 0; border-radius: 0; }
+  .earth-diagram__story { min-height: 9.5rem; }
+  .earth-diagram__transport .button { flex: 1 1 auto; padding-inline: .7rem; }
+  .earth-diagram__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .earth-lab__rows div { grid-template-columns: 1fr; gap: 0; }
+}
+@media (max-width: 340px) { .earth-cards, .earth-diagram__steps { grid-template-columns: 1fr; } }

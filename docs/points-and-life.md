@@ -13,6 +13,7 @@ For anyone connecting another feature to the pins, the timeline or read-aloud.
 | File | What it does |
 | --- | --- |
 | `src/data/points/earth.js` | Earth points, each with the chapters it belongs to |
+| `src/data/points/dynamic-earth.js` | More Earth points, for the Dynamic Earth articles |
 | `src/data/points/worlds.js` | Points for other worlds, and pins for older `PLACES_OF_INTEREST` entries |
 | `src/data/points/links.js` | Every cited page |
 | `src/data/points/index.js` | Lookups: `pointsFor`, `chapterAt`, `placementNote` |
@@ -113,6 +114,7 @@ Copy a nearby entry in `earth.js` or `worlds.js`. `npm test` reports anything mi
 | `chapters` | Earth only: `EARTH_STAGES` ids where it appears |
 | `anchor` | `{ lat, lon }`, east positive. Add `height` to float above the surface, or use `{ ring, lon }` for rings, in planet radii |
 | `priority` | 1 to 3. Lower numbers win when pins collide |
+| `topic` | Earth only: a [Dynamic Earth](dynamic-earth.md) topic. It gives the point a link to that article and a place in the Theme menu, which shows only today's pins. Going to a point the filter would hide clears the filter |
 
 `kind` says how sure we are, and `placement` says what the pin's position means:
 

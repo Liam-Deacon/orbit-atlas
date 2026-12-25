@@ -136,6 +136,7 @@ class Element extends Target {
   }
   append(...nodes) { this.insert(this.childNodes.length, nodes); }
   prepend(...nodes) { this.insert(0, nodes); }
+  before(...nodes) { this.parentNode.insert(this.parentNode.childNodes.indexOf(this), nodes); }
   after(...nodes) { this.parentNode.insert(this.parentNode.childNodes.indexOf(this) + 1, nodes); }
   replaceWith(...nodes) { this.after(...nodes); this.remove(); }
   remove() { detach(this); }

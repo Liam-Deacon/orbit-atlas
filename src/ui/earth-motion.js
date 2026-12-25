@@ -92,7 +92,7 @@ export function renderDrift(parent,{level,open}){
     el('p',{},'Drag the timeline or press play. Can you spot India moving towards Asia?'),controls(animationButton,mapsButton),figure,mapFigure,p.shell,
     controls(...picks),el('div',{class:'earth-motion__story'},ageLabel,title,little,level!=='little'&&detail,
     el('p',{class:'earth-motion__sources'},source('plates'),' · ',source('evidence'))),
-    controls(button('Explore Earth’s weather',()=>open('earth-history','weather')),button('Back to Earth History',()=>open('earth-history'))));
+    controls(button('Explore Earth’s weather',()=>open('earth-history','weather')),button('Why plates move',()=>open('earth-science','plates')),button('Back to Earth History',()=>open('earth-history'))));
   p.set(0);
 }
 
@@ -146,6 +146,6 @@ export function renderWeather(parent,{level,open}){
   parent.append(el('p',{class:'atlas-strapline'},'AMBIENT EARTH · WEATHER'),el('h3',{},'Weather in motion'),
     el('p',{},'Choose an experiment, then play or drag to see what changes.'),
     controls(...modes),hemisphereLabel,figure,p.shell,el('div',{class:'earth-motion__story'},title,little,level!=='little'&&detail,src),
-    controls(button('Watch the continents move',()=>open('earth-history','drift')),button('Back to Earth History',()=>open('earth-history'))));
+    controls(button('Watch the continents move',()=>open('earth-history','drift')),button('How storms work',()=>open('earth-science','cyclones')),button('Back to Earth History',()=>open('earth-history'))));
   p.set(0);
 }

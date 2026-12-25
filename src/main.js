@@ -35,6 +35,7 @@ import { BUILD, RELEASE } from './data/release.js';
 import { TIME_LAPSES, getTimelapse, stepForChapter, timelapseAbout } from './data/timelapse.js';
 import { createTimelapse } from './ui/timelapse.js';
 import './ui/timelapse.css';
+import { EARTH_SCIENCE } from './data/earth-science/manifest.js';
 import { DEFAULT_CHAPTER } from './data/points/index.js';
 import { installPoints } from './ui/points.js';
 import { createVoiceHandoff, narratorFrom } from './ui/voice-handoff.js';
@@ -378,6 +379,7 @@ function placePanel(entry) {
       el('div', { class: 'panel__actions' },
         listenButton(),
         el('button', { type: 'button', class: 'button button--quiet', dataset: { key: 'article' }, onclick: () => encyclopedia.open(categoryFor(entry),entry.id) }, 'Read the encyclopedia entry'),
+        entry.id === 'earth' && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'dynamic-earth' }, onclick: () => encyclopedia.open(EARTH_SCIENCE) }, icon('book'), el('span', {}, 'Dynamic Earth: volcanoes, storms, quakes')),
         TERRAIN[entry.id] && el('button', { type: 'button', class: 'button', dataset: { key: 'terrain' }, onclick: () => encyclopedia.open('terrain',entry.id) }, 'Explore elevation maps'),
         entry.id === 'moon' && el('button', { type: 'button', class: 'button', onclick: () => encyclopedia.open('science','moon-formation') }, 'Compare Moon formation theories'),
         story && el('button', { type: 'button', class: 'button button--amber', dataset: { key: 'story' }, onclick: () => navigate({ mode: 'story', id: story.id, step: 0 }) }, icon('book'), el('span', {}, story.name)),
@@ -775,7 +777,7 @@ function start() {
   ui['tab-ride'].append(icon('orbit'), el('span', {}, 'Ride Earth'));
 
   const on = (id, action) => ui[id].addEventListener('click', action);
-  installAtlasMenu({ home: () => navigate({mode:'hero'}), ask: () => guide.open(state.route.mode === 'place' ? {topicId: state.route.id} : state.route.mode === 'ride' ? {topicId: 'earth'} : null), encyclopedia: () => encyclopedia.open('planets'), compare: () => encyclopedia.open('compare'), timelapse: () => openLapse('solar-system'), places: openPlaces, about: openAbout });
+  installAtlasMenu({ home: () => navigate({mode:'hero'}), ask: () => guide.open(state.route.mode === 'place' ? {topicId: state.route.id} : state.route.mode === 'ride' ? {topicId: 'earth'} : null), encyclopedia: () => encyclopedia.open('planets'), earth: () => encyclopedia.open(EARTH_SCIENCE), compare: () => encyclopedia.open('compare'), timelapse: () => openLapse('solar-system'), places: openPlaces, about: openAbout });
   on('hero-ride', () => navigate({ mode: 'ride' }));
   on('hero-meet', () => navigate({ mode: 'place', id: 'earth' }));
   on('hero-lapse', () => openLapse('solar-system'));
@@ -853,7 +855,9 @@ guide = installGuide({
   research: createGuideResearch({ fetch: window.fetch }), // Sends nothing until a person asks it to.
   getLevel: () => state.level,
   setLevel: (level) => { setLevel(level); encyclopedia.readLocation(); }, // An article may be open underneath.
-  openArticle: (category, id) => { encyclopedia.open(category, id); return encyclopedia.body; },
+  // A page that still has to be downloaded gives a promise: that element, or null if it was left meanwhile.
+  openArticle: (category, id) => { const loading = encyclopedia.open(category, id); return loading ? loading.then((shown) => (shown ? encyclopedia.body : null)) : encyclopedia.body; },
+  loadCollectors: async () => [(await import('./data/earth-science/guide.js')).collectDynamicEarth],
   openPlace: (id) => { encyclopedia.close(); navigate({ mode: 'place', id }, { focusPanel: true }); return ui.panel; },
   openStory: (id, step) => { encyclopedia.close(); navigate({ mode: 'story', id, step }, { focusPanel: true }); return ui.panel; },
   suspendView: () => view?.stop(),

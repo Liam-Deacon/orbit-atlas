@@ -5,6 +5,7 @@
 //   placementNote(point, { globe: 'ancient' })     what the pin's position means
 
 import { PLACES_OF_INTEREST } from '../explorer-details.js';
+import { EARTH_GROUPS, earthTopic } from '../earth-science/manifest.js';
 import { EARTH_STAGES } from '../encyclopedia/earth.js';
 import { EARTH_POINTS } from './earth.js';
 import { EXISTING_PINS } from './worlds.js';
@@ -68,10 +69,14 @@ export function chapterAt(millionYearsAgo) {
   return CHAPTERS.findLast((chapter) => chapter.from >= age)?.id ?? CHAPTERS[0].id;
 }
 
+/** 'ground', 'sky' or 'water' for a point that a Dynamic Earth article covers, or null. */
+export const themeOf = (point) => earthTopic(point.topic)?.group ?? null;
+export const THEMES = EARTH_GROUPS;
+
 /** Points for one world, most useful first. `chapter` only matters where time does. */
-export function pointsFor(body, { chapter = DEFAULT_CHAPTER } = {}) {
+export function pointsFor(body, { chapter = DEFAULT_CHAPTER, theme = '' } = {}) {
   return allPoints(body)
-    .filter((point) => !point.chapters || point.chapters.includes(chapter))
+    .filter((point) => (!point.chapters || point.chapters.includes(chapter)) && (!theme || themeOf(point) === theme))
     .sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2));
 }
 

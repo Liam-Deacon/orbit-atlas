@@ -33,8 +33,8 @@ export const EXISTING_PINS = Object.freeze({
     'Ishtar Terra': pin('ishtar', 70, 27, 'Ishtar Terra', 'coordinates', { found: 'On the ground, far below the clouds drawn here', priority: 1 }),
   },
   earth: {
-    'Where continents collide': pin('himalaya', 28, 86.9, 'Himalaya', 'mapped', { chapters: ['today'], found: 'Himalaya, where India meets Asia', priority: 1 }),
-    'Inside a tropical cyclone': pin('cyclone', -15, 72, 'Storm waters', 'example', { chapters: ['today'], found: 'Warm Indian Ocean. Cyclones form over several oceans, and this is not a live storm.' }),
+    'Where continents collide': pin('himalaya', 28, 86.9, 'Himalaya', 'mapped', { chapters: ['today'], topic: 'plates', found: 'Himalaya, where India meets Asia', priority: 1 }),
+    'Inside a tropical cyclone': pin('cyclone', -15, 72, 'Storm waters', 'example', { chapters: ['today'], topic: 'cyclones', found: 'Warm Indian Ocean. Cyclones form over several oceans, and this is not a live storm.' }),
   },
   moon: {
     'Mare Imbrium': pin('imbrium', 32.8, -15.6, 'Mare Imbrium', 'mapped', { priority: 1 }),

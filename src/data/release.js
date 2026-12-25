@@ -3,8 +3,11 @@ export const BUILD = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'local';
 
 // Update these alongside package.json for each approved public release.
 export const RELEASE = Object.freeze({
-  version: '1.3.0', date: '2026-12-24', name: 'Cosmic Conversations',
+  version: '1.4.0', date: '2026-12-25', name: 'Dynamic Earth',
   changes: Object.freeze([
+    'Explore ten new Earth science chapters, from volcanoes, earthquakes and tsunamis to storms, oceans and glaciers.',
+    'Play 23 interactive illustrated animations and explore 22 new globe locations.',
+    'Investigate the science with ten interactive calculators, source links and forty narrated tours across four reading modes.',
     'Open an audio tour beside a destination title. Pause, skip and replay chapters, with estimated progress and source links.',
     'Discover 38 extended destination narrations, including all four age settings for the giant planets and Little and Science tours of Io, Europa, Ganymede and Titan. Other combinations have sourced highlights.',
     'Listen to 12 extended Big Bang, comet and stellar evolution journeys across all four reading modes; narration downloads only when requested.',

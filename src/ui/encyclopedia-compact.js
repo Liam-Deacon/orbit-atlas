@@ -39,12 +39,13 @@ import { chapterButton, renderNebulae, renderOrigins, renderSystems, systemExhib
 import './origins.css';
 import { renderLife } from './life-timeline.js';
 import { lifeStepFor } from '../data/life-history.js';
+import { EARTH_SCIENCE, EARTH_SCIENCE_NAME, EARTH_SCIENCE_SEARCH, earthTopic } from '../data/earth-science/manifest.js';
 import { el } from './dom.js';
 
 const cosmos = Object.assign({}, GALAXY_SCENES, NEBULA_SCENES, HOLE_SCENES, IDEA_SCENES, EXOTIC_NEBULA_SCENES);
 const appendContent = (parent, ...items) => parent.append(...items.filter(Boolean));
 const links = (urls) => el('ul', {}, urls.map(({title,url}) => el('li', {}, el('a', {href:url,target:'_blank',rel:'noopener noreferrer'}, title))));
-const tabs = [['planets','Planets'],['compare','Compare Planets'],['puzzles','Planet Puzzles'],['origins','Cosmic Origins'],['earth-history','Earth History'],['life','Life on Earth'],['stars','Stars'],['star-types','Star Types'],['nebulae','Nebulae'],['systems','Planet Systems'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['small-bodies','Asteroids & Comets'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
+const tabs = [['planets','Planets'],['compare','Compare Planets'],['puzzles','Planet Puzzles'],['origins','Cosmic Origins'],['earth-history','Earth History'],['life','Life on Earth'],[EARTH_SCIENCE,EARTH_SCIENCE_NAME],['stars','Stars'],['star-types','Star Types'],['nebulae','Nebulae'],['systems','Planet Systems'],['galaxies','Galaxies'],['dwarf-worlds','Dwarf Worlds'],['small-bodies','Asteroids & Comets'],['more','More Space'],['science','Science Lab'],['terrain','Terrain Maps'],['journeys','Spacecraft Journeys'],['images','Image Gallery']];
 const articles = Object.fromEntries(CATALOG.map(e=>[e.id,e]));
 for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',NEBULAE],['blackhole',BLACK_HOLES],['idea',IDEAS]]) {
   for (const extra of collection) {
@@ -54,6 +55,10 @@ for (const [group, collection] of [['star',STARS],['galaxy',GALAXIES],['nebula',
 }
 export const categoryFor = e => e.section ?? ({star:'stars',nebula:'stars',galaxy:'galaxies',planet:'planets',dwarf:'dwarf-worlds',candidate:'dwarf-worlds',asteroid:'small-bodies',comet:'small-bodies',interstellar:'small-bodies'})[e.group] ?? 'more';
 const value = (number) => number.toLocaleString('en-GB',{maximumSignificantDigits:5});
+
+// The Dynamic Earth pages are a separate download. After the first visit they open at once.
+let earthPages=null;
+const loadEarthPages=()=>import('./dynamic-earth.js').then(module=>{earthPages=module;});
 
 function sceneFigure(table,id,description, caption=description) {
   if(!table[id])return null;
@@ -102,14 +107,17 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
   // Whatever opens next takes focus, so the close handler must not take it back.
   const leaveFocus = () => {originFocus=null;originKey='';};
   const toGlobe = showPoint && (target => {leaveFocus();dismiss();showPoint(target);});
+  /** Returns nothing, or a promise when the page still has to be downloaded. */
   function open(category='planets', id='') {
     if(!dialog.open){oldHash=path()?'':location.hash;originFocus=document.activeElement;originKey=originFocus?.dataset?.key??'';dialog.showModal();}
     const url='#encyclopedia/'+category+(id?'/'+id:'');
     if(location.hash!==url)history.replaceState(null,'',url);
-    render(category,id);
+    const loading=render(category,id);
     // The button that led here is gone after a redraw. Start keyboard readers at the new page's title.
-    if(!dialog.contains(document.activeElement)){const title=body.querySelector('h3');title?.setAttribute('tabindex','-1');title?.focus({preventScroll:true});}
+    if(!dialog.contains(document.activeElement))focusTitle();
+    return loading;
   }
+  function focusTitle(){const title=body.querySelector('h3');title?.setAttribute('tabindex','-1');title?.focus({preventScroll:true});}
   const readLocation=()=>{const m=path();if(m)open(m[1]||'planets',m[2]||'');else if(dialog.open){hush();topicVoice?.show(null);dialog.close();}};
   window.addEventListener('popstate',readLocation);
   window.addEventListener('hashchange',readLocation);
@@ -126,7 +134,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
     const content=el('section');
     body.replaceChildren(nav,el('label',{class:'atlas-library__age'},'Reading mode ',age),content);
     body.scrollTop=0;
-    const tourKey = category==='small-bodies' && (!id || articles[id]?.group==='comet') ? 'comets' : category;
+    const tourKey = category===EARTH_SCIENCE ? category+'/'+id : category==='small-bodies' && (!id || articles[id]?.group==='comet') ? 'comets' : category;
     const topic = topicAudioTour?.(tourKey,getLevel());
     if(topic && topicVoice){
       topicVoice.show(topic);
@@ -142,6 +150,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
       renderEarth(content,id);return;
     }
     if(category==='life'){renderLife(content,{id,level:getLevel(),open,voice,showPoint:toGlobe});return;}
+    if(category===EARTH_SCIENCE)return renderEarthScience(content,id);
     if(category==='science'){
       renderScience(content,{id,level:getLevel(),open,
         showDetail:()=>{setLevel('science');render(category,id);body.querySelector('[aria-label="Encyclopedia reading age"]')?.focus();},
@@ -185,6 +194,25 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
       results.replaceChildren(...grouped.filter(Boolean),...(loose.length?[cards(loose)]:[]));
     };
     search.addEventListener('input',draw);draw();
+  }
+  /** Draws at once, or returns a promise of whether the page was drawn after its download. */
+  function renderEarthScience(parent,id){
+    const draw=()=>earthPages.renderDynamicEarth(parent,{id,level:getLevel(),open,voice,showPoint:toGlobe});
+    if(earthPages)return void draw();
+    const status=el('p',{role:'status'},'Getting this page ready…');
+    parent.append(el('h3',{},earthTopic(id)?.name??EARTH_SCIENCE_NAME),status);
+    return loadEarthPages().then(()=>{
+      if(!dialog.open||!parent.isConnected)return false; // Somebody has moved on to another page.
+      const reading=parent.contains(document.activeElement);
+      parent.replaceChildren();draw();
+      if(reading)focusTitle();
+      return true;
+    },()=>{
+      if(!parent.isConnected)return false;
+      status.textContent='This page could not be downloaded. Check the connection and try again. If that does not help, reload the atlas.';
+      parent.append(button('Try again',()=>open(EARTH_SCIENCE,id)));
+      return false;
+    });
   }
   function renderStarTypes(parent,id){
     const selected=starTypes.find(x=>x.id===id);
@@ -265,6 +293,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
       ...(visitLapse?[button('3D time-lapse',()=>{leaveFocus();dismiss();visitLapse(e.id);})]:[]),
       button('Pangaea to today',()=>open('earth-history','drift')),
       button('Weather in motion',()=>open('earth-history','weather')),
+      button('How Earth works: Dynamic Earth',()=>open(EARTH_SCIENCE)),
       button('Life on Earth timeline',()=>open('life',lifeStepFor(e).id)),
       ...(toGlobe?[button('See this chapter’s pins on the globe',()=>toGlobe({body:'earth',chapter:e.id}))]:[])));
     parent.append(el('p',{class:'atlas-strapline'},'EARTH HISTORY · '+(i+1)+' / '+EARTH_STAGES.length),
@@ -329,7 +358,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
         el('ul',{},planet.discovery.map(([when,text])=>el('li',{},el('strong',{},when+': '),text))),
         el('h4',{},'Still to find out'), el('ul',{},planet.open.map(q=>el('li',{},q)))));
     }
-    if(e.id==='earth')parent.append(button('Take the illustrated Earth History tour',()=>open('earth-history')));
+    if(e.id==='earth')parent.append(button('Dynamic Earth: volcanoes, storms, quakes and ice',()=>open(EARTH_SCIENCE)),button('Take the illustrated Earth History tour',()=>open('earth-history')));
     const clue=PLANET_DETECTIVES[e.id];if(clue) parent.append(el('h4',{},clue.clue),el('p',{},clue[readingTier(level)]),links([{title:'Source for this clue',url:clue.source}]));
     const lab={moon:'moon-formation',earth:'planet-interiors',jupiter:'planet-interiors',saturn:'planet-interiors',sun:'stellar-physics'}[e.id]
       || ({star:'stellar-physics',galaxy:'galaxy-redshift',exoplanet:'exoplanet-evidence'})[e.group];
@@ -362,6 +391,7 @@ export function installEncyclopedia({ getLevel, setLevel, visit, visitStory, vis
     {id:'coast',name:'Why did early life do well at the coast?',kind:'Life on Earth timeline',aliases:['coastline','tidal pools','microbial mats'],region:'learn',category:'life'},
     {id:'',name:'Types of stars',kind:'Star types guide',aliases:['stellar classification','star types','spectral classes'],region:'learn',category:'star-types'},
     ...COMPARE_SEARCH,
+    ...EARTH_SCIENCE_SEARCH,
   ];
   const openObject = id => articles[id] && open(categoryFor(articles[id]),id);
   // `articles` and `body` let Ask the Atlas index what is really here and point at it.
